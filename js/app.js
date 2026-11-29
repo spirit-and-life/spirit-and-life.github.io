@@ -14,7 +14,7 @@ document.body.insertAdjacentHTML('afterbegin', DEFS);
 // يوم لسه ماجاش معادُه؟ (الجمعة مش يوم قراءة أصلًا)
 const notYet = (n) => { const dd = DAYS.find((x) => x.n === n); return !!dd && dd.date > todayCairo(); };
 async function markRead(n, btn) {
-  if (notYet(n)) { toast('اليوم ده لسه ماجاش معاده… هتقدر تسجّله في ' + fmtDate(DAYS.find((x) => x.n === n).date) + ' 🙂'); return; }
+  if (notYet(n)) { toast('اليوم ده لسه ماجاش معاده… هتقدر تقراه في ' + fmtDate(DAYS.find((x) => x.n === n).date) + ' 🙂'); return; }
   const before = new Set(myRead()); if (before.has(n)) return;
   const r = btn?.getBoundingClientRect(); if (r) burst(r.left + r.width / 2, r.top + r.height / 2);
   btn?.classList.add('pop'); vibrate([18, 40, 30]);
@@ -23,7 +23,7 @@ async function markRead(n, btn) {
   const after = new Set([...before, n]);
   const got = BADGES.filter((b) => !b.test(before) && b.test(after));
   const dd = DAYS.find((x) => x.n === n);
-  toast(n === dayToday()?.n ? 'الدلو طلع مليان… ربنا يبارك قرايتك 💧' : (dd && dd.date < todayCairo() ? `اليوم ${ar(n)} اتسجّل إنك قريته متأخر ✓` : `تمام! اليوم ${ar(n)} اتسجّل ✓`));
+  toast(n === dayToday()?.n ? 'انت قرأت النهارده ✓ الدلو طلع مليان… ربنا يبارك قرايتك 💧' : (dd && dd.date < todayCairo() ? `انت قرأت اليوم ${ar(n)} (متأخر) ✓` : `انت قرأت اليوم ${ar(n)} ✓`));
   if (got.length) setTimeout(() => badgeModal(got[0]), 900);
   return true;
 }
@@ -147,7 +147,7 @@ function countdownHTML() {
 function missedHTML() {
   const r = myRead(); const t = todayCairo(); const miss = dueDays(t).filter((d) => d.date < t && !r.has(d.n));
   if (!miss.length) return '';
-  return `<section class="card"><div class="between"><h2>فاتك ${ar(miss.length)} ${plural(miss.length, 'يوم', 'أيام')}</h2><a class="chip" href="#/plan">الخطة كلها</a></div><p class="sub">ولا يهمك… تقدر تقراهم دلوقتي، وهيتسجلوا إنك قريتهم متأخر.</p>
+  return `<section class="card"><div class="between"><h2>فاتك ${ar(miss.length)} ${plural(miss.length, 'يوم', 'أيام')}</h2><a class="chip" href="#/plan">الخطة كلها</a></div><p class="sub">ولا يهمك… تقدر تقراهم دلوقتي، وهيتحفظ إنك قرأتهم متأخر.</p>
   ${miss.slice(0, 3).map((d) => `<a class="pday missed" href="#/read/${d.n}" style="margin-top:10px"><span class="n">${ar(d.n)}</span><span class="t"><b>${chLabel(d)}</b><small>${dayTitle(d)} · ${fmtDate(d.date)}</small></span></a>`).join('')}</section>`;
 }
 function reflHTML(n) {
@@ -165,7 +165,7 @@ function vToday() {
     const d = st.day; const done = r.has(d.n);
     hero = `<section class="hero"><div class="stars" aria-hidden="true">${starsHTML(26, 55)}</div><div class="eyebrow">اليوم ${ar(d.n)} من ${ar(TOTAL)} · ${fmtDate(d.date)}</div><h2>${chLabel(d)}</h2><div class="sub">${dayTitle(d)}</div>
       <div class="prog"><i style="width:${(r.size / TOTAL) * 100}%"></i></div>${scene}
-      <div class="ctas"><a class="btn glass" href="#/read/${d.n}">اقرا الأصحاح</a><button class="btn ${done ? 'done on' : 'done'} readbtn" id="readNow" ${done ? 'disabled' : ''}>${done ? 'اتسجلت ✓' : 'قريت ✓'}</button></div></section>`;
+      <div class="ctas"><a class="btn glass" href="#/read/${d.n}">اقرا الأصحاح</a><button class="btn ${done ? 'done on' : 'done'} readbtn" id="readNow" ${done ? 'disabled' : ''}>${done ? 'انت قرأت ✓' : 'قريت ✓'}</button></div></section>`;
     well = wellCard(done);
   } else if (st.phase === 'before') {
     hero = `<section class="hero"><div class="stars" aria-hidden="true">${starsHTML(26, 55)}</div><div class="eyebrow">الرحلة لسه هتبدأ</div><h2>فاضل ${ar(st.daysLeft)} ${plural(st.daysLeft, 'يوم', 'أيام')}</h2><div class="sub">البداية ${fmtDate(START, true, true)} من سفر التكوين</div>${scene}</section>`;
@@ -206,9 +206,9 @@ async function vRead(n, tab = 0) {
   const T = await loadText(); const c = d.ch[tab]; const vs = T[c];
   const chapEl = $('#chap'); if (!chapEl) return;
   const late = d.date < todayCairo();
-  chapEl.innerHTML = `<p class="eyebrow" style="text-align:center">اليوم ${ar(d.n)} — ${fmtDate(d.date)}${late && !myRead().has(d.n) ? ' · هيتسجل متأخر' : ''}</p><h2>سفر التكوين</h2><div class="orn">الأصحاح ${ar(c)} · ${CH_TITLES[c - 1]}</div>
+  chapEl.innerHTML = `<p class="eyebrow" style="text-align:center">اليوم ${ar(d.n)} — ${fmtDate(d.date)}${late && !myRead().has(d.n) ? ' · هيتحفظ إنك قرأته متأخر' : ''}</p><h2>سفر التكوين</h2><div class="orn">الأصحاح ${ar(c)} · ${CH_TITLES[c - 1]}</div>
     <div class="text" style="--fs:${S.fs}px">${vs.map((v, i) => `<span class="v" data-v="${i + 1}" data-t="${esc(v)}"><sup>${ar(i + 1)}</sup>${esc(v)}</span> `).join('')}</div><div id="cquiz"></div>
-    <div class="endread">${tab < d.ch.length - 1 ? `<a class="btn primary block" href="#/read/${d.n}/${tab + 1}">الأصحاح اللي بعده ←</a>` : (myRead().has(d.n) ? `<button class="btn done on block" disabled>${ICON.check} قريت اليوم ده</button>` : '<button class="btn red block readbtn" id="rdone">خلّصت… قريت ✓</button>')}
+    <div class="endread">${tab < d.ch.length - 1 ? `<a class="btn primary block" href="#/read/${d.n}/${tab + 1}">الأصحاح اللي بعده ←</a>` : (myRead().has(d.n) ? `<button class="btn done on block" disabled>${ICON.check} انت قرأت اليوم ده</button>` : '<button class="btn red block readbtn" id="rdone">خلّصت… قريت ✓</button>')}
     <p class="hint">دوس على أي آية عشان تختارها: تشاركها في «آيات لمستنا»، أو تسأل المسؤولين عنها</p></div>
     <div class="selbar" id="selbar"><button class="btn light" id="share">✨ آية لمستني</button><button class="btn light" id="simg">🖼️ صورة</button><button class="btn light" id="sask">❓ اسأل</button><button class="btn ghost" id="copy">نسخ</button></div>`;
   $$('body > .selbar').forEach((x) => x.remove()); document.body.appendChild($('#selbar')); // الشريط لازم يعيش برّه العنصر المتحرك عشان position:fixed يتحسب من الشاشة
@@ -223,6 +223,14 @@ async function vRead(n, tab = 0) {
   const applyNight = () => document.body.classList.toggle('night', !!S.night); try { S.night = localStorage.getItem('ruh:night') === '1'; } catch (e) { /* ignore */ } applyNight();
   $('#night').onclick = () => { S.night = !S.night; applyNight(); try { localStorage.setItem('ruh:night', S.night ? '1' : '0'); } catch (e) { /* ignore */ } };
   $('#copy').onclick = async () => { const s = selText(); try { await navigator.clipboard.writeText(`«${s.text}» (${s.ref})`); toast('اتنسخت'); } catch (e) { toast('مش قادر أنسخ هنا'); } };
+  // لما توصل لآخر الأصحاح (وبعد نص دقيقة قراءة على الأقل) بيتحفظ إنك قرأت من غير ما تضغط على حاجة
+  { const rb = $('#rdone'); const end = $('.endread');
+    if (rb && end && 'IntersectionObserver' in window) {
+      const t0 = Date.now(); let seen = false, fired = false;
+      const fire = async () => { if (fired || !seen || !document.body.contains(rb) || location.hash.split('/')[2] !== String(d.n) || rb.disabled || myRead().has(d.n) || notYet(d.n)) return; fired = true; rb.disabled = true; const ok = await markRead(d.n, rb); if (ok) { rb.outerHTML = `<button class="btn done on block" disabled>${ICON.check} انت قرأت اليوم ده</button>`; } else { rb.disabled = false; fired = false; } };
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seen = true; const wait = Math.max(0, 30000 - (Date.now() - t0)); setTimeout(fire, wait + 50); } }, { threshold: 0.6 });
+      io.observe(end);
+    } }
   $('#rdone')?.addEventListener('click', async (e) => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; const ok = await markRead(d.n, b); if (ok) setTimeout(() => { location.hash = '#/today'; }, 1500); else b.disabled = false; });
   const setFs = (v) => { S.fs = Math.max(16, Math.min(32, v)); $('.text').style.setProperty('--fs', S.fs + 'px'); try { localStorage.setItem('ruh:fs', S.fs); } catch (e) { /* ignore */ } };
   $('#fsp').onclick = () => setFs(S.fs + 2); $('#fsm').onclick = () => setFs(S.fs - 2);
