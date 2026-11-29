@@ -3,7 +3,7 @@ import { init, api, on, mode, normPhone, validPhone, initialOf, REACTS, BLOCKED_
 import { askModal, myQuestionsHTML, verseModal } from './extras.js';
 import { $, $$, esc, APP, NAV, S, reduce, first, avatar, timeAgo, toast, vibrate, myRead, meU, greeting, loadText, ICON, topbar, foot, burst, plural } from './ui.js';
 import { userStats, readState, nextBadge, weekRange, lampLevel, LAMP_NAMES } from './stats.js';
-import { chapterQuiz, vExam, examBanner, ttsSetup, shareVerseImage, drawCert } from './features.js';
+import { chapterQuiz, quizEntryHTML, vMyQuiz, vExam, examBanner, ttsSetup, shareVerseImage, drawCert } from './features.js';
 import { vJourney } from './journey.js';
 import { vAdmin } from './admin.js';
 import { DEFS, ICO, shipMark, NIGHT, lamp, wellSVG, introLayers, seaWaves, starsHTML } from './ship.js';
@@ -179,7 +179,7 @@ function vToday() {
   }
   APP.innerHTML = `<div class="view">${topbar()}<div class="stagger"><div class="hello"><h1>${greeting()} يا ${esc(name)}</h1><p>${st.phase === 'reading' ? 'جاهز لرحلة النهارده؟' : 'خليك قريب… الرحلة مستمرة.'}</p></div>${st.phase === 'reading' ? nudgeHTML() : ''}<div id="exb"></div>${hero}${well}
     ${st.phase === 'reading' ? `<section class="card"><div class="between"><h2>أنوار البحر</h2><span class="sub">كل واحد يقرا يطلع نوره</span></div>${lightsHTML(st.day.n)}</section>${reflHTML(st.day.n)}${verseHTML(st.day)}${weekHTML()}${quizCTA(st.day)}` : weekHTML()}
-    ${lampPreview()}${familyHTML()}<a class="card cta" href="#/wall/ask"><span class="ei">❓</span><span class="grow"><b>عندك سؤال أو محتاج تفسير لآية؟</b><small>اسأل المسؤولين، والرد هيوصلك على الواتساب</small></span>${ICON.back}</a>${missedHTML()}${countdownHTML()}${foot()}</div></div>`;
+    ${lampPreview()}${quizEntryHTML()}${familyHTML()}<a class="card cta" href="#/wall/ask"><span class="ei">❓</span><span class="grow"><b>عندك سؤال أو محتاج تفسير لآية؟</b><small>اسأل المسؤولين، والرد هيوصلك على الواتساب</small></span>${ICON.back}</a>${missedHTML()}${countdownHTML()}${foot()}</div></div>`;
   $('#readNow')?.addEventListener('click', async (e) => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; if (!(await markRead(st.day.n, b))) b.disabled = false; });
   const lg = $('#lights'); if (lg && st.phase === 'reading') { lg.addEventListener('click', () => openSea(st.day.n)); lg.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSea(st.day.n); } }); }
   examBanner($('#exb'));
@@ -325,6 +325,7 @@ function vMe() {
     <div class="c"><div><b>${ar(Math.round(pct * 100))}٪</b><span>من الرحلة</span></div></div></div>
     <div class="stats"><div class="stat"><b>${ar(us.onTime)}</b><span>في معاده</span></div><div class="stat"><b>${ar(us.late)}</b><span>متأخر</span></div><div class="stat"><b>${ar(st)}</b><span>أيام متتالية</span></div><div class="stat"><b>${ar(got.length)}</b><span>شارة</span></div><div class="stat"><b>${us.qt ? ar(us.qc) + '<small>/' + ar(us.qt) + '</small>' : '—'}</b><span>أسئلة صح</span></div><div class="stat"><b>${ar(us.points)}</b><span>نقطة نور</span></div></div></section>
     <section class="card mylamp"><span class="lp">${lamp(lvl, true)}</span><div><h2>فنارك: ${LAMP_NAMES[lvl - 1]}</h2><p class="sub">بيزيد نوره كل ما تقرا في معادك.</p><a class="chip" href="#/journey/lamps">لوحة الأمناء</a></div></section>
+    ${quizEntryHTML()}
     <section class="card"><h2>الشارات</h2><div class="badges">${BADGES.map((b) => `<div class="badge ${b.test(r) ? 'got' : ''}"><i>${ICO(b.icon)}</i><b>${b.name}</b><small>${b.desc}</small></div>`).join('')}</div></section>
     <section class="card"><h2>شهادة إتمام الرحلة</h2><p class="sub">${r.size >= TOTAL ? 'مبروك! خلّصت السفر كله 🎉' : `هتتفتح لما تخلّص الـ${ar(TOTAL)} يوم — فاضل ${ar(TOTAL - r.size)}`}</p><button class="btn ${r.size >= TOTAL ? 'red' : 'ghost'} block" id="cert" style="margin-top:12px">${r.size >= TOTAL ? 'حمّل شهادتك' : 'شوف شكل الشهادة'}</button></section>
     <section class="card"><h2>بياناتي</h2><div class="field" style="margin-top:10px"><input id="nm" value="${esc(S.me.name)}" placeholder=" " maxlength="40"><label for="nm">الاسم</label></div>
@@ -378,27 +379,27 @@ function route() {
   let [, r = 'today', a, b] = (location.hash || '#/today').split('/');
   if (r === 'khadem' || r === 'servants') r = 'admin';
   try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } if (r !== 'read') document.body.classList.remove('night');
-  $$('#nav a').forEach((x) => x.classList.toggle('on', x.dataset.r === r || (r === 'read' && x.dataset.r === 'today') || (r === 'exam' && x.dataset.r === 'journey')));
-  const v = { today: vToday, read: () => vRead(a, b), journey: () => vJourney(a), plan: vPlan, wall: () => vWall(a), me: vMe, admin: () => vAdmin(a, b), exam: () => vExam(a) }[r] || vToday;
+  $$('#nav a').forEach((x) => x.classList.toggle('on', x.dataset.r === r || (r === 'read' && x.dataset.r === 'today') || (r === 'exam' && x.dataset.r === 'journey') || (r === 'quiz' && x.dataset.r === 'me')));
+  const v = { today: vToday, read: () => vRead(a, b), journey: () => vJourney(a), plan: vPlan, wall: () => vWall(a), me: vMe, quiz: vMyQuiz, admin: () => vAdmin(a, b), exam: () => vExam(a) }[r] || vToday;
   const same = S.lastRoute === location.hash; S.lastRoute = location.hash;
   // لو أي صفحة وقعت (فورًا أو بعد انتظار)، نعرض كارت بدل ما الشاشة تقف
   const fail = (e) => { console.error(e); APP.innerHTML = `<div class="view">${topbar()}<section class="card empty" style="text-align:center"><div class="big">⚠️</div><h2>حصلت مشكلة في الصفحة دي</h2><p class="sub">ارجع للصفحة الرئيسية وجرّب تاني.</p><a class="btn primary block" href="#/today">الصفحة الرئيسية</a></section></div>`; };
   try { const p = v(); if (p && p.catch) p.catch(fail); } catch (e) { fail(e); }
   if (!same && r !== 'journey' && r !== 'plan' && r !== 'read') scrollTo(0, 0);
 }
-let rt; const pendK = new Set(); const rerender = (kinds) => () => { kinds.forEach((k) => pendK.add(k)); clearTimeout(rt); rt = setTimeout(() => { const ks = new Set(pendK); pendK.clear(); const r = (location.hash.split('/')[1] || 'today'); const sub = location.hash.split('/')[2]; if (r === 'admin' && ['bank', 'exams', 'word', 'asks', 'reports'].includes(sub)) return; if (S.me && ks.has(r) && !document.activeElement?.matches('input,textarea,select')) route(); }, 120); };
+let rt; const pendK = new Set(); const rerender = (kinds) => () => { kinds.forEach((k) => pendK.add(k)); clearTimeout(rt); rt = setTimeout(() => { const ks = new Set(pendK); pendK.clear(); const r = (location.hash.split('/')[1] || 'today'); const sub = location.hash.split('/')[2]; if (r === 'admin' && ['bank', 'exams', 'word', 'asks', 'reports', 'qres'].includes(sub)) return; if (S.me && ks.has(r) && !document.activeElement?.matches('input,textarea,select')) route(); }, 120); };
 // المحظورين مش بيظهروا في البحر ولا الترتيب ولا الإحصائيات (المسؤولين بيشوفوهم في «المشتركين» بس)
 on('users', (u) => {
   S.allUsers = u; S.users = u.filter((x) => !x.blocked);
   if (S.me) { const m = u.find((x) => x.id === S.me.id); if (m) { const wasBlocked = !!S.me.blocked; S.me = m; if (m.blocked !== wasBlocked) { route(); return; } } }
-  rerender(['today', 'journey', 'plan', 'me', 'admin'])();
+  rerender(['today', 'journey', 'plan', 'me', 'quiz', 'admin'])();
 });
 on('blocked', () => { if (S.me && !S.me.blocked) { S.me = { ...S.me, blocked: true }; route(); } });
 on('expired', () => { if (S.me) sessionExpired(); });
 on('wall', (w) => { S.wall = w; rerender(['wall', 'today'])(); });
 on('myq', (q) => { S.myq = q; rerender(['wall'])(); });
 on('days', (d) => { S.days = d; rerender(['today', 'admin'])(); });
-on('chq', (d) => { S.chq = d; rerender(['admin'])(); });
+on('chq', (d) => { S.chq = d; rerender(['admin', 'today', 'me', 'quiz'])(); });
 on('exams', (d) => { S.exams = d; rerender(['today', 'journey', 'admin'])(); });
 addEventListener('hashchange', route);
 

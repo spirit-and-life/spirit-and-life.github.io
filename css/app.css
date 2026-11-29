@@ -546,3 +546,13 @@ details summary{cursor:pointer}.exam-admin .xacts{display:flex;gap:8px;flex-wrap
 .qed .tiny{font-size:12px;padding:4px 10px}
 .qaddgrp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.qaddgrp .btn{padding:8px 12px;font-size:13px;min-height:0}
 @media (prefers-reduced-motion:reduce){.hintc{animation:none}}
+
+/* ---- أسئلتي وإجاباتي / نتيجة الأسئلة */
+.qrevl .qrev{padding:12px 10px;margin-top:8px;border:1px solid var(--mist);border-inline-start:4px solid var(--mist);border-radius:14px;background:#fff;display:block}
+.qrevl .qrev.ok{border-inline-start-color:#1E9C8F;background:#F1FBF9}.qrevl .qrev.half{border-inline-start-color:#E8A33D;background:#FFF9EC}.qrevl .qrev.no{border-inline-start-color:var(--heart);background:#FFF4F4}
+.qrevl .qrev b{display:block;margin:6px 0}.qrevl .qrev p{margin:4px 0;font-size:14px}.qrevl .qrev .mine b,.qrevl .qrev .keyl b{display:inline;margin:0}.qrevl .qrev .keyl{color:#0B6E63}
+.qrevl .qrev .tag{font-size:11.5px}
+details.qd{padding:0}details.qd>summary{display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;list-style:none}details.qd>summary::-webkit-details-marker{display:none}
+details.qd>summary .grow{display:flex;flex-direction:column;min-width:0}details.qd>summary small{color:var(--muted);font-size:12px}details.qd .qrevl{padding:0 14px 14px}
+details.qd .score{font-weight:700;color:var(--sail);white-space:nowrap}
+.admin select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--mist);background:#fff;font:inherit}

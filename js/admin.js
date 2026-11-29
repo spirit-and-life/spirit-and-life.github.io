@@ -5,10 +5,10 @@ import { pickVerse } from './extras.js';
 import { reportsTab } from './reports.js';
 import { $, $$, esc, APP, S, first, avatar, toast, topbar, burst, ICON, timeAgo } from './ui.js';
 import { userStats, readState, cairoDate, weeksSummary } from './stats.js';
-import { fmtTime } from './features.js';
+import { fmtTime, quizQs, quizReviewHTML } from './features.js';
 
 const CH = Array.from({ length: 50 }, (_, i) => ({ key: String(i + 1), label: `تكوين ${ar(i + 1)} — ${CH_TITLES[i]}` }));
-const TABS = [['home', 'نظرة عامة'], ['day', 'يوم بيوم'], ['weeks', 'أسابيع'], ['people', 'المشتركين'], ['blocked', 'الأرقام المحظورة'], ['asks', 'أسئلة المشتركين'], ['reports', 'التقارير'], ['bank', 'بنك الأسئلة'], ['exams', 'الامتحانات'], ['word', 'بيانات اليوم']];
+const TABS = [['home', 'نظرة عامة'], ['day', 'يوم بيوم'], ['weeks', 'أسابيع'], ['people', 'المشتركين'], ['qres', 'نتيجة الأسئلة'], ['blocked', 'الأرقام المحظورة'], ['asks', 'أسئلة المشتركين'], ['reports', 'التقارير'], ['bank', 'بنك الأسئلة'], ['exams', 'الامتحانات'], ['word', 'بيانات اليوم']];
 const phoneOf = (u) => (S.contacts || {})[u.id] || u.phone || '';
 const wa = (u) => '2' + normPhone(phoneOf(u));
 const siteUrl = () => location.href.split('#')[0].replace(/admin\/?$/, '');
@@ -20,7 +20,7 @@ export async function vAdmin(tab = 'home', arg) {
   const T = TABS.find((x) => x[0] === tab) ? tab : 'home';
   const nav = `<div class="atabs">${TABS.map(([k, l]) => `<a href="#/admin/${k}" class="${k === T ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   APP.innerHTML = `<div class="view admin">${topbar()}<div class="hello"><h1>لوحة المسؤولين</h1><p>${ar(S.users.length)} مشترك في الرحلة</p></div>${nav}<div id="ab"></div></div>`;
-  ({ home, day: dayTab, weeks, people, blocked: blockedTab, asks: asksTab, reports: reportsTab, bank, exams: examsTab, word }[T])($('#ab'), arg);
+  ({ home, day: dayTab, weeks, people, blocked: blockedTab, asks: asksTab, qres: qresTab, reports: reportsTab, bank, exams: examsTab, word }[T])($('#ab'), arg);
   $('.atabs a.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
@@ -42,6 +42,35 @@ const kpi = (v, l, p) => `<div class="kpi"><b>${v}</b><span>${l}</span>${p != nu
 const waBtn = (u, m) => `<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${wa(u)}?text=${encodeURIComponent(m)}">${ICON.wa} فكّره</a>`;
 const msgDay = (u, d) => `سلام يا ${first(u.name)} 🌿\nلسه مستنيين نورك في «روح وحياة»\nقراءة اليوم ${ar(d.n)}: ${chLabel(d)} — ${dayTitle(d)}\n${siteUrl()}`;
 const msgMissed = (u, s) => `سلام يا ${first(u.name)} 🌿\nوحشتنا في «روح وحياة»… فاتك ${ar(s.missed)} يوم، ولسه تقدر تكمّلهم من صفحة الخطة 📖\n${siteUrl()}`;
+
+// ---------------------------------------------------------------- نتيجة الأسئلة (مين حل أسئلة الأصحاحات، وحل ايه، وجاب كام)
+const nf = (x) => ar(String(x).replace('.', '٫'));
+function qresTab(el, arg) {
+  const keys = Object.keys(S.chq).filter((k) => quizQs(k).length).sort((a, b) => a - b);
+  if (!keys.length) { el.innerHTML = '<section class="card empty"><div class="big">📋</div><h2>لسه مفيش أسئلة على الأصحاحات</h2><p class="sub">ضيف أسئلة من «بنك الأسئلة» وهتظهر نتايج المشتركين هنا.</p></section>'; return; }
+  const byUser = !!arg && arg.startsWith('u:'); const users = [...S.users].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const lbl = (k) => `تكوين ${ar(k)} — ${CH_TITLES[+k - 1] || ''}`;
+  const solvedBy = (k) => S.users.filter((u) => u.quiz && u.quiz[k]);
+  const lastSolved = [...keys].reverse().find((k) => solvedBy(k).length) || keys[keys.length - 1];
+  const seg = (k, uid) => `<div class="seg"><a href="#/admin/qres/${k}" class="${byUser ? '' : 'on'}">حسب الأصحاح</a><a href="#/admin/qres/u:${uid}" class="${byUser ? 'on' : ''}">حسب الشخص</a></div>`;
+  const detail = (u, k) => { const r = u.quiz[k]; return `<details class="card qd"><summary><span class="grow"><b>${byUser ? lbl(k) : esc(u.name)}</b><small>${r.at ? fmtTime(r.at) : ''}${Array.isArray(r.a) ? '' : ' · إجاباته ماتحفظتش'}</small></span><span class="score">${nf(r.c)} / ${ar(r.t)}</span></summary><div class="qrevl">${quizReviewHTML(k, r)}</div></details>`; };
+  if (!byUser) {
+    const key = keys.includes(arg) ? arg : lastSolved; const done = solvedBy(key).sort((a, b) => (b.quiz[key].c - a.quiz[key].c) || ((a.quiz[key].at || 0) - (b.quiz[key].at || 0)));
+    const wait = S.users.filter((u) => !(u.quiz && u.quiz[key])); const avg = done.length ? done.reduce((x, u) => x + u.quiz[key].c, 0) / done.length : 0; const tot = done.length ? done[0].quiz[key].t : quizQs(key).length;
+    el.innerHTML = `${seg(key, users[0] ? users[0].id : '')}<section class="card"><div style="margin-top:4px"><select id="qk">${keys.map((k) => `<option value="${k}" ${k === key ? 'selected' : ''}>${lbl(k)} (${ar(solvedBy(k).length)} حلّوا)</option>`).join('')}</select></div>
+      <div class="kpis" style="margin-top:12px">${kpi(`${ar(done.length)}<small>/${ar(S.users.length)}</small>`, 'حلّوا الأسئلة', pct(done.length, S.users.length))}${kpi(`${nf(Math.round(avg * 10) / 10)}<small>/${ar(tot)}</small>`, 'متوسط الدرجة', pct(avg, tot))}</div></section>
+      ${done.length ? done.map((u) => detail(u, key)).join('') : '<section class="card empty"><p class="sub">لسه محدش حلّ أسئلة الأصحاح ده.</p></section>'}
+      ${wait.length ? `<details class="card"><summary><b>لسه ماحلّوش (${ar(wait.length)})</b></summary><p class="sub" style="margin-top:8px">${wait.map((u) => esc(u.name)).join(' · ')}</p></details>` : ''}`;
+    $('#qk', el).onchange = (e) => { location.hash = '#/admin/qres/' + e.target.value; };
+  } else {
+    const id = arg.slice(2); const u = users.find((x) => x.id === id) || users[0]; const mine = keys.filter((k) => u && u.quiz && u.quiz[k]);
+    const c = mine.reduce((x, k) => x + (u.quiz[k].c || 0), 0), t = mine.reduce((x, k) => x + (u.quiz[k].t || 0), 0);
+    el.innerHTML = `${seg(lastSolved, u ? u.id : '')}<section class="card"><div style="margin-top:4px"><select id="qu">${users.map((x) => `<option value="${x.id}" ${u && x.id === u.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="kpis" style="margin-top:12px">${kpi(`${ar(mine.length)}<small>/${ar(keys.length)}</small>`, 'أصحاح حلّها', pct(mine.length, keys.length))}${kpi(`${nf(c)}<small>/${ar(t)}</small>`, 'مجموع الدرجات', pct(c, t))}</div></section>
+      ${mine.length ? mine.slice().reverse().map((k) => detail(u, k)).join('') : '<section class="card empty"><p class="sub">لسه ماحلّش أسئلة.</p></section>'}`;
+    $('#qu', el).onchange = (e) => { location.hash = '#/admin/qres/u:' + e.target.value; };
+  }
+}
 
 // ---------------------------------------------------------------- نظرة عامة (مين قرا ومين لأ النهارده + المتأخرين)
 function home(el) {

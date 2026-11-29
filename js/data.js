@@ -284,7 +284,7 @@ function demoImpl() {
     async unblock(key) { const b = memo.blocked[key]; delete memo.blocked[key]; const u = b && memo.users.find((x) => x.id === b.id || (b.phone && x.phone === b.phone)); if (u) u.blocked = false; save(); all(); return true; },
     async blockedList() { return Object.entries(memo.blocked).map(([key, b]) => ({ key, ...b })).sort((a, b) => b.at - a.at); },
     async setRead(n) { const u = guard(); if (u.readDays.includes(n)) return; u.readDays = [...u.readDays, n].sort((a, b) => a - b); u.readAt = { ...(u.readAt || {}), [n]: Date.now() }; save(); all(); },
-    async answerChq(key, c, t) { const u = guard(); const old = (u.quiz || {})[key]; if (old && old.t === t && old.c >= c) return; u.quiz = { ...(u.quiz || {}), [key]: { c, t, at: Date.now() } }; save(); all(); },
+    async answerChq(key, c, t, a, f) { const u = guard(); const old = (u.quiz || {})[key]; if (old && old.t === t && old.c >= c) return; u.quiz = { ...(u.quiz || {}), [key]: { c, t, ...(a ? { a, f } : {}), at: Date.now() } }; save(); all(); },
     myUid,
     async post(type, text, ref, note) { const u = guard(); const anon = type === 'prayer'; memo.wall.push({ id: 'w' + Date.now(), type, text, ref: ref || '', note: note || '', name: anon ? initialOf(u.name) : u.name, userId: anon ? '' : u.id, uid: myUid(), at: Date.now(), amens: 0 }); save(); all(); },
     async amen(id) { const w = memo.wall.find((x) => x.id === id); if (w) { w.amens = (w.amens || 0) + 1; save(); all(); } },
@@ -424,7 +424,8 @@ async function firebaseImpl() {
       await selfUpdate({ readDays: F.arrayUnion(n), [`readAt.${n}`]: F.serverTimestamp(), lastSeen: F.serverTimestamp() });
     },
     // نتيجة الأسئلة بتتحفظ ومبتتمسحش: لو المشترك حلّها قبل كده، بنحتفظ بأعلى نتيجة
-    async answerChq(key, c, t) { const old = me() && (me().quiz || {})[key]; if (old && old.t === t && old.c >= c) return; await selfUpdate({ [`quiz.${key}`]: { c, t, at: F.serverTimestamp() }, lastSeen: F.serverTimestamp() }); },
+    // a = إجابات المشترك سؤال سؤال، و f = درجة كل سؤال (٠ لـ ١): عشان يشوف إجاباته بعدين، والمسؤولين يشوفوها
+    async answerChq(key, c, t, a, f) { const old = me() && (me().quiz || {})[key]; if (old && old.t === t && old.c >= c) return; await selfUpdate({ [`quiz.${key}`]: { c, t, ...(a ? { a, f } : {}), at: F.serverTimestamp() }, lastSeen: F.serverTimestamp() }); },
     // ---- حظر أرقام الموبايل (المسؤولين): blockedPhones/{معرّف الرقم} بيمنع الدخول بالرقم ده من أي جهاز،
     // و bans/{uid} بيقفل القراءة والكتابة على الأجهزة اللي المشترك كان داخل منها
     async blockPhone(phone, note) { const id = await idOf(phone); return this.blockUser(id, phone, '', note); },

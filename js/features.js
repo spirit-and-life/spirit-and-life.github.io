@@ -1,6 +1,6 @@
 // أسئلة الأصحاحات، الامتحانات، القراءة بالصوت، مشاركة آية كصورة، الشهادة
-import { ar, fmtDate, TOTAL, START, END } from './plan.js';
-import { api, examState, QTYPES, QICON, CREATIVE_TYPES, qType, qPts, splitQ, gradeOne, isDone, keyLabel } from './data.js';
+import { ar, fmtDate, TOTAL, START, END, DAYS, CH_TITLES, todayCairo } from './plan.js';
+import { api, examState, QTYPES, QICON, CREATIVE_TYPES, qType, qPts, splitQ, gradeOne, isDone, keyLabel, ansLabel } from './data.js';
 import { mountQ, INSTANT } from './qui.js';
 import { $, $$, esc, APP, S, reduce, toast, vibrate, meU, topbar, burst, ICON, foot } from './ui.js';
 import { shipURL } from './ship.js';
@@ -12,19 +12,33 @@ export { fmtTime };
 // ---------------------------------------------------------------- اختبر نفسك (أسئلة على كل أصحاح، بأنواع مختلفة وتصحيح فوري)
 const fmtN = (x) => ar(String(x).replace('.', '٫'));
 const PRAISE = ['صح! 👏', 'برافو! ✨', 'ممتاز 🌟', 'تمام كده 👌', 'ربنا يبارك ذكاءك 🙏'];
+// أسئلة الأصحاح اللي ليها إجابة تلقائية (من غير المقالي)، كل سؤال بـ { pub, key, explain }
+export const quizQs = (key) => ((S.chq[key] && S.chq[key].questions) || []).filter((q) => qType(q) !== 'essay').map((q) => ({ ...splitQ(q), explain: q.explain || '' }));
+const fracOf = (pub, k, a) => { const g = gradeOne(pub, k, a); return g.frac != null ? g.frac : (g.max ? g.got / g.max : 0); };
+const emoOf = (p) => (p.type === 'emoji' && p.emo ? `<span class="qemo sm">${esc(p.emo)}</span> ` : '');
+// إجابات محفوظة: ممكن تكون array جواها arrays (Firestore بيرفض) فبنحوّلها لنص بفواصل
+const keepAns = (v) => (Array.isArray(v) ? v.join(',') : v);
+// مراجعة الأسئلة: السؤال، إجابة المشترك (صح ولا غلط)، والإجابة الصح. rec = { c, t, a, f } المحفوظ
+export function quizReviewHTML(key, rec) {
+  const L = quizQs(key); const has = !!rec && Array.isArray(rec.a) && rec.a.length === L.length;
+  const body = L.map(({ pub, key: k, explain }, i) => {
+    const a = has ? rec.a[i] : undefined; const f = has ? (rec.f && rec.f[i] != null ? +rec.f[i] : fracOf(pub, k, a)) : null;
+    const cls = f == null ? '' : f >= 1 ? 'ok' : f > 0 ? 'half' : 'no';
+    return `<div class="qrev ${cls}"><span class="tag">${QICON[pub.type]} ${QTYPES[pub.type]}</span><b>${ar(i + 1)}. ${emoOf(pub)}${esc(pub.q)}</b>
+      ${has ? `<p class="mine">${f >= 1 ? '✅' : f > 0 ? '🟡' : '❌'} إجابتك: <b>${esc(ansLabel(pub, a))}</b>${f > 0 && f < 1 ? ` <small>(${ar(Math.round(f * 100))}٪ من السؤال)</small>` : ''}</p>` : ''}
+      ${!has || f < 1 ? `<p class="keyl">✓ الإجابة الصح: <b>${esc(keyLabel(pub, k))}</b></p>` : ''}${explain ? `<small>${esc(explain)}</small>` : ''}</div>`; }).join('');
+  return body + (has || !rec ? '' : '<p class="sub" style="margin-top:8px">إجاباتك وقت الحل ماتحفظتش، دي الإجابات الصح بس.</p>');
+}
 export function chapterQuiz(el, key, label) {
   const qz = S.chq[key]; if (!el || !qz || !(qz.questions || []).length) { if (el) el.innerHTML = ''; return; }
-  const Q = qz.questions.filter((q) => qType(q) !== 'essay').map(splitQ); if (!Q.length) { el.innerHTML = ''; return; }
+  const Q = quizQs(key); if (!Q.length) { el.innerHTML = ''; return; }
   const done = (meU().quiz || {})[key];
-  const emoOf = (p) => (p.type === 'emoji' && p.emo ? `<span class="qemo sm">${esc(p.emo)}</span> ` : '');
   if (done) {
-    el.innerHTML = `<section class="card quiz done"><div class="between"><h2>اختبر نفسك</h2><span class="score">${fmtN(done.c)} / ${ar(done.t)}</span></div><p class="sub">جاوبت على أسئلة ${esc(label)} قبل كده.</p><button class="btn ghost block" id="qrev" style="margin-top:12px">راجع الإجابات</button><div id="qrevb"></div></section>`;
-    $('#qrev', el).onclick = () => { $('#qrevb', el).innerHTML = Q.map(({ pub, key: k }, i) => { const ex = qz.questions.filter((q) => qType(q) !== 'essay')[i].explain;
-      return `<div class="qrev"><span class="tag">${QICON[pub.type]} ${QTYPES[pub.type]}</span><b>${ar(i + 1)}. ${emoOf(pub)}${esc(pub.q)}</b><p>✓ ${esc(keyLabel(pub, k))}</p>${ex ? `<small>${esc(ex)}</small>` : ''}</div>`; }).join(''); $('#qrev', el).remove(); };
+    el.innerHTML = `<section class="card quiz done"><div class="between"><h2>اختبر نفسك</h2><span class="score">${fmtN(done.c)} / ${ar(done.t)}</span></div><p class="sub">جاوبت على أسئلة ${esc(label)}. دي إجاباتك والإجابات الصح:</p><div class="qrevl">${quizReviewHTML(key, done)}</div><a class="chip" href="#/quiz" style="margin-top:10px">كل أسئلتي وإجاباتي</a></section>`;
     return;
   }
   const explains = qz.questions.filter((q) => qType(q) !== 'essay').map((q) => q.explain || '');
-  let i = 0, sum = 0, combo = 0;
+  let i = 0, sum = 0, combo = 0; const answers = [], fracs = [];
   el.innerHTML = `<section class="card quiz"><div class="between"><h2>اختبر نفسك</h2><span class="qdots">${Q.map((_, k) => `<i data-k="${k}"></i>`).join('')}</span></div><p class="sub">${ar(Q.length)} ${Q.length > 2 && Q.length < 11 ? 'أسئلة' : 'سؤال'} على ${esc(label)}، بأشكال مختلفة. كل إجابة صح بـ٣ نقط، والإجابة الجزئية بتاخد جزء منها.</p><div class="qbody" id="qb"></div></section>`;
   const body = $('#qb', el);
   const show = () => {
@@ -33,7 +47,7 @@ export function chapterQuiz(el, key, label) {
     body.animate?.([{ opacity: 0, transform: 'translateX(-20px)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'ease-out' });
     const instant = INSTANT.has(t);
     const chk = () => {
-      if (checked) return; checked = true; const g = gradeOne(pub, k, cur); const f = g.frac != null ? g.frac : (g.max ? g.got / g.max : 0); sum += f; ctrl.lock(k); vibrate(f === 1 ? 20 : [30, 60, 30]);
+      if (checked) return; checked = true; const g = gradeOne(pub, k, cur); const f = g.frac != null ? g.frac : (g.max ? g.got / g.max : 0); sum += f; answers[i] = keepAns(cur); fracs[i] = Math.round(f * 100) / 100; ctrl.lock(k); vibrate(f === 1 ? 20 : [30, 60, 30]);
       combo = f === 1 ? combo + 1 : 0; $(`.qdots i[data-k="${i}"]`, el).classList.add(f === 1 ? 'ok' : f > 0 ? 'half' : 'no');
       const msg = f === 1 ? PRAISE[(i + combo) % PRAISE.length] : f > 0 ? `قربت! ✨ خدت ${ar(Math.round(f * 100))}٪ من السؤال` : 'مش دي…';
       const showKey = f < 1 && ['fill', 'num', 'riddle', 'multi'].includes(t) ? `<p class="qkey">الإجابة الصح: <b>${esc(keyLabel(pub, k))}</b></p>` : '';
@@ -43,9 +57,9 @@ export function chapterQuiz(el, key, label) {
       $('#qn', body).onclick = async () => {
         if (i < Q.length - 1) { i++; show(); return; }
         const c = Math.round(sum * 2) / 2;
-        try { await api.answerChq(key, c, Q.length); } catch (e) { console.error(e); toast(e.code === 'blocked' ? e.message : 'مقدرناش نحفظ نتيجة الأسئلة… افتح الأصحاح تاني وجاوب لما النت يبقى كويس'); }
+        try { await api.answerChq(key, c, Q.length, answers, fracs); } catch (e) { console.error(e); toast(e.code === 'blocked' ? e.message : 'مقدرناش نحفظ نتيجة الأسئلة… افتح الأصحاح تاني وجاوب لما النت يبقى كويس'); }
         const p = c / Q.length;
-        body.innerHTML = `<div class="qend"><div class="big">${p === 1 ? '🌟' : p >= .5 ? '👍' : '📖'}</div><h3>${fmtN(c)} من ${ar(Q.length)}</h3><p class="sub">${p === 1 ? 'كله صح! ربنا يبارك قرايتك' : p >= .5 ? 'كويس جدًا… ارجع للأصحاح وهتلاقي الباقي' : 'ارجع للأصحاح تاني وهتلاقي الإجابات'}</p></div>`;
+        body.innerHTML = `<div class="qend"><div class="big">${p === 1 ? '🌟' : p >= .5 ? '👍' : '📖'}</div><h3>${fmtN(c)} من ${ar(Q.length)}</h3><p class="sub">${p === 1 ? 'كله صح! ربنا يبارك قرايتك' : p >= .5 ? 'كويس جدًا… ارجع للأصحاح وهتلاقي الباقي' : 'ارجع للأصحاح تاني وهتلاقي الإجابات'}</p></div><div class="qrevl">${quizReviewHTML(key, { c, t: Q.length, a: answers, f: fracs })}</div><a class="chip" href="#/quiz" style="margin-top:10px">كل أسئلتي وإجاباتي</a>`;
         if (p === 1) { const r = body.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + 40, 120); }
       };
     };
@@ -53,6 +67,30 @@ export function chapterQuiz(el, key, label) {
     if (!instant) { $('#qa', body).innerHTML = '<button class="btn primary block" id="qc" disabled>تأكد ✓</button>'; $('#qc', body).onclick = chk; body.addEventListener('qenter', () => { if (!$('#qc', body).disabled) chk(); }); setTimeout(() => ctrl.focus && ctrl.focus(), 80); }
   };
   show();
+}
+
+// ---------------------------------------------------------------- أسئلتي وإجاباتي (للمشترك)
+export function quizStats(u) {
+  const keys = Object.keys(S.chq).filter((k) => quizQs(k).length).sort((a, b) => a - b); const mine = (u && u.quiz) || {};
+  const solved = keys.filter((k) => mine[k]); const c = solved.reduce((x, k) => x + (mine[k].c || 0), 0), t = solved.reduce((x, k) => x + (mine[k].t || 0), 0);
+  return { keys, solved, c, t };
+}
+export function quizEntryHTML() {
+  const q = quizStats(meU()); if (!q.keys.length) return '';
+  return `<a class="card cta" href="#/quiz"><span class="ei">📋</span><span class="grow"><b>أسئلتي وإجاباتي</b><small>${q.solved.length ? `حليت ${ar(q.solved.length)} من ${ar(q.keys.length)} · جبت ${fmtN(q.c)} من ${ar(q.t)}` : 'لسه ماحلّتش أسئلة… ابدأ من أصحاح النهارده'}</small></span>${ICON.back}</a>`;
+}
+const dayOfCh = (k) => DAYS.find((d) => d.ch.map(String).includes(String(k)));
+export function vMyQuiz() {
+  const q = quizStats(meU()); const mine = meU().quiz || {}; const today = todayCairo();
+  const row = (k) => { const rec = mine[k]; const lbl = `تكوين ${ar(k)} — ${CH_TITLES[+k - 1] || ''}`;
+    if (rec) return `<details class="card qd"><summary><span class="grow"><b>${lbl}</b><small>${rec.at ? fmtTime(rec.at) : ''}</small></span><span class="score">${fmtN(rec.c)} / ${ar(rec.t)}</span></summary><div class="qrevl">${quizReviewHTML(k, rec)}</div></details>`;
+    const d = dayOfCh(k); const open = d && d.date <= today;
+    return open ? `<a class="card cta" href="#/read/${d.n}"><span class="ei">📖</span><span class="grow"><b>${lbl}</b><small>لسه ماحلّتش أسئلته</small></span>${ICON.back}</a>` : '';
+  };
+  APP.innerHTML = `<div class="view">${topbar()}<div class="rhead"><a class="iconbtn" href="#/me" aria-label="رجوع">${ICON.back}</a><b class="grow">أسئلتي وإجاباتي</b></div>
+    <section class="card" style="text-align:center"><div class="stats"><div class="stat"><b>${ar(q.solved.length)}<small>/${ar(q.keys.length)}</small></b><span>أصحاح حليته</span></div><div class="stat"><b>${fmtN(q.c)}<small>/${ar(q.t)}</small></b><span>درجتك</span></div></div></section>
+    ${q.keys.length ? [...q.solved.slice().reverse(), ...q.keys.filter((k) => !mine[k])].map(row).join('') : '<section class="card empty"><div class="big">📋</div><h2>لسه مفيش أسئلة</h2><p class="sub">أول ما المسؤولين يضيفوا أسئلة على الأصحاحات هتلاقيها هنا.</p></section>'}${foot()}</div>`;
+  const first = $('details.qd'); if (first) first.open = true;
 }
 
 // ---------------------------------------------------------------- الامتحانات (بتوقيت فتح وقفل)
