@@ -311,10 +311,11 @@ async function vWall(tabArg) {
   APP.innerHTML = `<div class="view">${topbar()}<div class="hello"><h1>الأسرة</h1><p>«احملوا بعضكم أثقال بعض»</p></div>
   <div class="seg three" role="tablist"><button class="${tab === 'verse' ? 'on' : ''}" data-t="verse">✨ آيات لمستنا</button><button class="${tab === 'prayer' ? 'on' : ''}" data-t="prayer">🙏 طلبات صلاة</button><button class="${tab === 'ask' ? 'on' : ''}" data-t="ask">❓ اسأل${pending ? ` <i class="dot">${ar(pending)}</i>` : ''}</button></div>
   ${compose}
-  <div class="stagger">${tab === 'ask' ? myQuestionsHTML(S.myq || []) : list.length ? list.map(post).join('') : '<div class="card" style="text-align:center"><p class="muted">لسه مفيش حاجة هنا… كن أول واحد يشارك 🤍</p></div>'}</div>${foot()}</div>`;
+  <div class="stagger">${tab === 'ask' ? myQuestionsHTML(S.myq || []) : list.length ? list.map(post).join('') : '<div class="card" style="text-align:center"><p class="muted">لسه مفيش حاجة هنا… كن أول واحد يشارك 🤍</p></div>'}</div>${tab !== 'ask' && S.wall.length >= api.wallLimit() ? '<button class="btn ghost block" id="wmore" style="margin-top:12px">عرض الأقدم</button>' : ''}${foot()}</div>`;
   $$('.seg button').forEach((b) => b.onclick = () => { location.hash = '#/wall/' + b.dataset.t; });
   $$('[data-amen]').forEach((b) => b.onclick = async () => { const id = b.dataset.amen; const s = amenSet(); if (s.has(id)) return; s.add(id); localStorage.setItem('ruh:amen', JSON.stringify([...s])); vibrate(15); const r = b.getBoundingClientRect(); burst(r.left + r.width / 2, r.top, 30); try { await api.amen(id); } catch (e) { console.error(e); s.delete(id); localStorage.setItem('ruh:amen', JSON.stringify([...s])); saveFailed(e); } });
   $$('[data-del]').forEach((b) => b.onclick = async () => { if (b.dataset.sure) { await api.removePost(b.dataset.del); toast('اتمسح'); } else { b.dataset.sure = '1'; b.textContent = 'متأكد؟'; b.style.color = 'var(--heart)'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'حذف'; b.style.color = ''; }, 3000); } });
+  $('#wmore')?.addEventListener('click', () => { api.wallMore(); toast('بنجيب الأقدم…'); });
   if (tab === 'ask') { $('#ask').onclick = () => askModal(); return; }
   if (tab === 'prayer') {
     $('#ptext').oninput = (e) => { S.prayDraft = e.target.value; };

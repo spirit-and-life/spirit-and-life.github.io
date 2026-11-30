@@ -291,6 +291,7 @@ function demoImpl() {
     async react(id, k) { const w = memo.wall.find((x) => x.id === id); if (!w) return true; const r = { ...(w.reacts || {}) }; const u = myUid(); if (!k) delete r[u]; else r[u] = { t: k, n: me().name }; w.reacts = r; save(); all(); return true; },
     async removePost(id) { memo.wall = memo.wall.filter((x) => x.id !== id); save(); all(); },
     async isServant() { return !!store.get('servant', false); },
+    wallLimit: () => 1e9, wallMore() {},
     async unlock(code) { if (code === store.get('demo_code', '2026')) { store.set('servant', true); return true; } return false; },
     async setCode(code) { store.set('demo_code', code); store.set('servant', true); return true; },
     async contacts() { return Object.fromEntries(memo.users.map((u) => [u.id, u.phone])); },
@@ -337,12 +338,33 @@ async function firebaseImpl() {
     try { if (myId && (await F.getDoc(F.doc(db, 'blockedPhones', myId))).exists()) return true; } catch (e) { /* ignore */ }
     return false;
   }
+  const USERS_TTL = 20 * 6e4; let usersAt = Number(store.get('usersAt', 0)) || 0; let others = new Map(), mine = null, liveAll = false;
+  const toUser = (id, x) => normUser({ id, name: x.name, readDays: x.readDays, readAt: x.readAt, quiz: x.quiz, lastSeen: ms(x.lastSeen), blocked: x.blocked, bonus: x.bonus });
+  const pushUsers = () => { const m = new Map(others); if (mine) m.set(mine.id, mine); users = [...m.values()]; emit('users', users); };
+  const takeOthers = (s) => { others = new Map(s.docs.map((d) => [d.id, toUser(d.id, d.data())])); pushUsers(); };
+  async function loadUsers(force) {
+    if (liveAll) return;
+    if (!force && Date.now() - usersAt < USERS_TTL) { try { const c = await F.getDocsFromCache(F.collection(db, 'users')); if (c.size > 5) { takeOthers(c); return; } } catch (e) { /* مفيش كاش */ } }
+    try { const s = await F.getDocs(F.collection(db, 'users')); usersAt = Date.now(); store.set('usersAt', usersAt); takeOthers(s); } catch (e) { denied(e); }
+  }
+  // المسؤولين: لايف على كل المشتركين وكل الآيات (هما قليلين، واللوحة والتقارير محتاجة أرقام كاملة)
+  function adminLive() { if (liveAll) return; liveAll = true; F.onSnapshot(F.collection(db, 'users'), takeOthers, denied); wallLimit = 600; subWall(); }
+  let wallLimit = 40, wallUnsub = null;
+  function subWall() { if (wallUnsub) wallUnsub(); wallUnsub = F.onSnapshot(F.query(F.collection(db, 'wall'), F.orderBy('at', 'desc'), F.limit(wallLimit)), (s) => { emit('wall', s.docs.map((d) => { const x = d.data(); return { id: d.id, ...x, at: ms(x.at) || Date.now() }; })); }, denied); }
+  // مستند المشترك نفسه (لايف). لو دخل بحساب تاني نغيّر المستند
+  let mineUnsub = null, mineId = null;
+  function watchMe() {
+    if (!myId || mineId === myId) return; if (mineUnsub) mineUnsub(); mineId = myId; mine = null;
+    mineUnsub = F.onSnapshot(F.doc(db, 'users', myId), (s) => { mine = s.exists() ? toUser(s.id, s.data()) : null; if (!s.exists() && !s.metadata.fromCache) emit('expired', true); pushUsers(); }, denied);
+  }
   function startSubs() {
+    watchMe();
     if (subs.length) return;
-    subs.push(F.onSnapshot(F.collection(db, 'users'), (s) => { users = s.docs.map((d) => { const x = d.data(); return normUser({ id: d.id, name: x.name, readDays: x.readDays, readAt: x.readAt, quiz: x.quiz, lastSeen: ms(x.lastSeen), blocked: x.blocked, bonus: x.bonus }); }); emit('users', users); if (myId && !s.metadata.fromCache && !s.docs.some((d) => d.id === myId)) emit('expired', true); }, denied));
-    subs.push(F.onSnapshot(F.query(F.collection(db, 'wall'), F.orderBy('at', 'desc'), F.limit(150)), (s) => {
-      emit('wall', s.docs.map((d) => { const x = d.data(); return { id: d.id, ...x, at: ms(x.at) || Date.now() }; }));
-    }));
+    // المشترك نفسه: لايف (قراءة واحدة)، وباقي المشتركين: بيتجابوا مرة كل ٢٠ دقيقة من غير لايف، عشان القراءات اليومية (المجانية ٥٠ ألف) ما تخلصش
+    loadUsers(false);
+    const tick = () => { if (!document.hidden && Date.now() - usersAt >= USERS_TTL) loadUsers(true); };
+    setInterval(tick, 5 * 6e4); document.addEventListener('visibilitychange', tick);
+    subWall();
     subs.push(F.onSnapshot(F.collection(db, 'days'), (s) => { const m = {}; s.docs.forEach((d) => { m[d.id] = d.data(); }); emit('days', m); }));
     subs.push(F.onSnapshot(F.collection(db, 'chq'), (s) => { const m = {}; s.docs.forEach((d) => { m[d.id] = d.data(); }); emit('chq', m); }));
     subs.push(F.onSnapshot(F.collection(db, 'exams'), (s) => { emit('exams', s.docs.map((d) => normExam(d.id, d.data()))); }));
@@ -453,8 +475,10 @@ async function firebaseImpl() {
     async amen(id) { await F.updateDoc(F.doc(db, 'wall', id), { amens: F.increment(1) }); },
     async react(id, k) { try { await F.updateDoc(F.doc(db, 'wall', id), { [`reacts.${uid}`]: k ? { t: k, n: me().name } : F.deleteField() }); return true; } catch (e) { console.warn(e); return false; } },
     async removePost(id) { await F.deleteDoc(F.doc(db, 'wall', id)); },
-    async isServant() { try { return (await F.getDoc(F.doc(db, 'admins', uid))).exists(); } catch (e) { return false; } },
-    async unlock(code) { try { await F.setDoc(F.doc(db, 'admins', uid), { code, at: F.serverTimestamp() }); return true; } catch (e) { return false; } },
+    async isServant() { try { const ok = (await F.getDoc(F.doc(db, 'admins', uid))).exists(); if (ok) adminLive(); return ok; } catch (e) { return false; } },
+    wallLimit: () => wallLimit,
+    wallMore() { wallLimit += 60; subWall(); },
+    async unlock(code) { try { await F.setDoc(F.doc(db, 'admins', uid), { code, at: F.serverTimestamp() }); adminLive(); return true; } catch (e) { return false; } },
     async setCode(code) { try { await F.setDoc(F.doc(db, 'secrets', 'servants'), { code }); } catch (e) { return false; } return this.unlock(code); },
     async contacts() { try { const q = await F.getDocs(F.collection(db, 'contacts')); return Object.fromEntries(q.docs.map((d) => [d.id, d.data().phone])); } catch (e) { return {}; } },
     async saveDay(n, data) { await F.setDoc(F.doc(db, 'days', String(n)), { ...data, at: F.serverTimestamp() }, { merge: true }); },
