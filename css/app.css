@@ -556,3 +556,6 @@ details.qd{padding:0}details.qd>summary{display:flex;align-items:center;gap:10px
 details.qd>summary .grow{display:flex;flex-direction:column;min-width:0}details.qd>summary small{color:var(--muted);font-size:12px}details.qd .qrevl{padding:0 14px 14px}
 details.qd .score{font-weight:700;color:var(--sail);white-space:nowrap}
 .admin select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--mist);background:#fff;font:inherit}
+
+/* الوضع الليلي: العناصر الفاتحة داخل الكرت لازم نصها يكون غامق */
+body.night :is(.opt,.qemo:not(.sm),.qrevl .qrev,.hintc,.refl .q){color:var(--ink)}
