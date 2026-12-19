@@ -7,6 +7,7 @@ import { chapterQuiz, quizEntryHTML, vMyQuiz, vExam, examBanner, ttsSetup, share
 import { vJourney } from './journey.js';
 import { vAdmin } from './admin.js';
 import { vTree, treeCardHTML } from './tree.js';
+import { initMusic } from './music.js';
 import { DEFS, ICO, shipMark, NIGHT, lamp, wellSVG, introLayers, seaWaves, starsHTML } from './ship.js';
 
 document.body.insertAdjacentHTML('afterbegin', DEFS);
@@ -429,6 +430,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   try { S.me = await init(); } catch (e) { console.error(e); }
   try { S.admin = await api.isServant(); } catch (e) { S.admin = false; }
   route();
+  initMusic();
   // تحديث تلقائي: لما ننشر نسخة جديدة، الموقع المفتوح (أو المتثبّت على الشاشة الرئيسية) بيعمل reload لوحده
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try {

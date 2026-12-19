@@ -576,3 +576,8 @@ body.night :is(.opt,.qemo:not(.sm),.qrevl .qrev,.hintc,.refl .q){color:var(--ink
 .tadm.gone{opacity:.55}.tadm-text{margin:6px 0;line-height:1.7;word-break:break-word;white-space:pre-wrap}
 .admin .kpis{grid-template-columns:repeat(3,1fr)}
 .tchips{display:flex!important;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.tchips .tp{width:auto;flex:none;padding:6px 12px 6px 10px;white-space:nowrap;border-radius:99px}
+
+/* ---------- زرار الموسيقى ---------- */
+.musicbtn{position:fixed;inset-inline-start:max(12px,calc(50vw - 260px + 12px));bottom:calc(var(--nav-h) + var(--safe-b) + 14px);z-index:25;width:42px;height:42px;border-radius:50%;border:1px solid var(--mist);background:rgba(255,255,255,.92);backdrop-filter:blur(10px);box-shadow:0 8px 20px -10px rgba(10,42,82,.6);font-size:19px;line-height:1;display:grid;place-items:center;padding:0;opacity:.85;transition:.2s var(--ease)}
+.musicbtn:active{transform:scale(.92)}.musicbtn.on{opacity:1;box-shadow:0 0 0 3px rgba(240,199,90,.45),0 8px 20px -10px rgba(10,42,82,.6)}
+body.night .musicbtn{background:rgba(20,32,60,.9);border-color:#2a3d66}
