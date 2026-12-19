@@ -559,3 +559,20 @@ details.qd .score{font-weight:700;color:var(--sail);white-space:nowrap}
 
 /* الوضع الليلي: العناصر الفاتحة داخل الكرت لازم نصها يكون غامق */
 body.night :is(.opt,.qemo:not(.sm),.qrevl .qrev,.hintc,.refl .q){color:var(--ink)}
+
+/* ---------- شجرة الكريسماس ---------- */
+.treecta{background:linear-gradient(135deg,#0A2A52,#0E5A3A);color:#fff;border-color:#14407a}.treecta small{color:#BFE3F4}.treecta>svg{stroke:#fff}
+.treebox{position:relative;margin:10px -4px 0;border-radius:20px;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#14407a 0%,#0A2A52 45%,#061A33 100%);aspect-ratio:4/5;max-height:72dvh;margin-inline:auto}
+.treebox canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.tfind .tres{display:grid;gap:6px;margin-top:10px}
+.tp{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--foam);border:1.5px solid var(--mist);text-align:right;font:inherit;color:var(--ink);width:100%}.tp:active{background:var(--mist)}
+.tcomp textarea{width:100%;min-height:96px;margin-top:10px;padding:12px 13px;border-radius:14px;border:1.5px solid var(--mist);background:#fff;font:inherit;resize:vertical}
+.tlen{font-size:12px;color:var(--muted);text-align:left;margin-top:2px}
+.orns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.orn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;border:1.5px solid var(--mist);background:var(--foam);font:inherit;font-size:10.5px;color:var(--ink)}.orn img{width:34px;height:40px;object-fit:contain}.orn.on{border-color:var(--heart);background:#FDECEE}
+.optrow{display:flex;align-items:flex-start;gap:10px;margin-top:10px;font-size:14.5px}.optrow input{width:20px;height:20px;margin-top:3px;accent-color:var(--sail);flex:none}
+.tmsg{display:flex;gap:12px;align-items:flex-start;margin-top:10px;cursor:pointer}.tmsg img{width:34px;height:40px;object-fit:contain;flex:none}.tmsg p{margin:0 0 4px;line-height:1.7;word-break:break-word}.tmsg small{color:var(--muted);font-size:12px}
+.tmodal .tm-orn{width:64px;height:75px;object-fit:contain;margin:0 auto 6px;display:block}.tm-text{font-size:19px;line-height:1.9;margin:10px 0;word-break:break-word;white-space:pre-wrap}.tm-from{color:var(--muted);font-size:14px}
+.tadm.gone{opacity:.55}.tadm-text{margin:6px 0;line-height:1.7;word-break:break-word;white-space:pre-wrap}
+.admin .kpis{grid-template-columns:repeat(3,1fr)}
+.tchips{display:flex!important;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.tchips .tp{width:auto;flex:none;padding:6px 12px 6px 10px;white-space:nowrap;border-radius:99px}

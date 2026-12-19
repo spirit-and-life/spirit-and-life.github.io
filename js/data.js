@@ -255,6 +255,16 @@ function demoImpl() {
     memo.wall = (memo.wall || []).concat([{ id: 'w4', type: 'prayer', name: 'م.', userId: '', uid: 'demo-demo1003', text: 'صلّوا عشان امتحانات الميدترم الأسبوع الجاي', ref: '', at: Date.now() - 36e5 * 5, amens: 7 }]);
     save();
   }
+  if (!memo.tree) {
+    memo.tree = store.get(K + 'tree', null);
+    if (!memo.tree && memo.users.length > 6) {
+      const us = memo.users; const T = (f, t, k, text, nm, pub, ago) => ({ id: us[f].id + '_' + us[t].id, to: us[t].id, from: us[f].id, fromName: us[f].name, k, text, name: nm ? us[f].name : '', pub, at: Date.now() - ago });
+      memo.tree = [T(1, 0, 'red', 'ربنا يفرّح قلبك ويبارك في خدمتك 🎄', false, false, 36e5), T(2, 0, 'star', 'كل سنة وانت طيب يا غالي', true, true, 72e5), T(3, 0, 'heart', 'وجودك في الرحلة بيفرّحنا', true, false, 9e6),
+        T(4, 1, 'gift', 'ميلاد مجيد!', true, true, 5e6), T(5, 1, 'bell', 'ربنا يعوّض تعبك', false, true, 3e6), T(0, 2, 'candy', 'كل سنة وانتم طيبين', true, true, 2e6)];
+    }
+    if (!memo.tree) memo.tree = [];
+    save();
+  }
   function save() { Object.entries(memo).forEach(([k, v]) => store.set(K + k, v)); }
   const me = () => memo.users.find((u) => u.id === store.get('me', null));
   const guard = () => { const u = me(); if (!u) throw errOf('expired'); if (u.blocked) throw errOf('blocked', BLOCKED_MSG); return u; };
@@ -310,11 +320,20 @@ function demoImpl() {
     async gradeSubmission(id, userId, grades) { const s = memo.subs.find((x) => x.examId === id && x.userId === userId); if (s) { s.grades = grades; save(); } return true; },
     async ask(text, ref, verse) { const u = me(); if (!u || u.blocked) return false; memo.qs.unshift({ id: 'q' + Date.now(), userId: u.id, name: u.name, uid: myUid(), text, ref: ref || '', verse: verse || '', status: 'new', at: Date.now() }); save(); all(); return true; },
     async listQuestions() { return [...memo.qs].sort((a, b) => b.at - a.at); },
+    // ---- شجرة الكريسماس
+    async treeLoad(owner) {
+      const mineT = owner === store.get('me', null); const rows = memo.tree.filter((x) => x.to === owner && !x.removed).sort((a, b) => a.at - b.at);
+      return { at: Date.now(), orn: rows.map((x) => ({ id: x.id, k: x.k, at: x.at })), msgs: Object.fromEntries(rows.filter((x) => mineT || x.pub).map((x) => [x.id, { text: x.text, name: x.name, pub: x.pub, at: x.at }])) };
+    },
+    async treeSend(to, p) { const u = guard(); const id = u.id + '_' + to; if (to === u.id || memo.tree.some((x) => x.id === id)) throw errOf('exists'); memo.tree.push({ id, to, from: u.id, fromName: u.name, k: p.k, text: p.text, name: p.showName ? u.name : '', pub: !!p.pub, at: Date.now() }); save(); return true; },
+    async treeAll() { return memo.tree.map((x) => ({ id: x.id, to: x.to, from: x.from, fromName: x.fromName, removed: !!x.removed, text: x.removed ? '' : x.text, name: x.name, pub: !!x.pub, at: x.at })).sort((a, b) => b.at - a.at); },
+    async treeRemove(to, id) { const x = memo.tree.find((y) => y.id === id); if (x) { x.removed = true; save(); } return true; },
     async markAnswered(id, by, on = true) { const q = memo.qs.find((x) => x.id === id); if (q) { q.status = on ? 'answered' : 'new'; q.answeredBy = on ? by : ''; q.answeredAt = on ? Date.now() : null; save(); all(); } return true; },
   };
 }
 
 // ------------------------------------------------------------------ FIREBASE
+const treeCache = new Map();
 async function firebaseImpl() {
   const V = '10.12.2';
   const [{ initializeApp }, A, F] = await Promise.all([
@@ -500,6 +519,32 @@ async function firebaseImpl() {
     async gradeSubmission(id, userId, grades) { try { await F.updateDoc(F.doc(db, 'submissions', `${id}_${userId}`), { grades }); return true; } catch (e) { console.warn(e); return false; } },
     async ask(text, ref, verse) { const u = me(); try { await F.addDoc(F.collection(db, 'questions'), { userId: myId, name: u.name, uid, text, ref: ref || '', verse: verse || '', status: 'new', at: F.serverTimestamp() }); return true; } catch (e) { console.warn(e); return false; } },
     async listQuestions() { const q = await F.getDocs(F.query(F.collection(db, 'questions'), F.orderBy('at', 'desc'), F.limit(300))); return q.docs.map((d) => { const x = d.data(); return { id: d.id, ...x, at: ms(x.at) || 0, answeredAt: ms(x.answeredAt) }; }); },
+    // ---- شجرة الكريسماس: الزينة (الكل يشوفها)، والرسالة (صاحب الشجرة، أو الكل لو الراسل اختار كده)، وسجل مين بعت (المسؤولين بس)
+    async treeLoad(owner, force) {
+      const c = treeCache.get(owner); if (!force && c && Date.now() - c.at < 45000) return c;
+      const msgRef = F.collection(db, 'trees', owner, 'msgs');
+      const [o, m] = await Promise.all([F.getDocs(F.collection(db, 'trees', owner, 'orn')), F.getDocs(owner === myId ? msgRef : F.query(msgRef, F.where('pub', '==', true))).catch((e) => { console.warn('tree msgs', e); return { docs: [] }; })]);
+      const orn = o.docs.map((d) => { const x = d.data(); return { id: d.id, k: x.k, at: ms(x.at) || Date.now() }; }).sort((a, b) => a.at - b.at);
+      const msgs = {}; m.docs.forEach((d) => { const x = d.data(); msgs[d.id] = { text: x.text, name: x.name || '', pub: !!x.pub, at: ms(x.at) || 0 }; });
+      const r = { at: Date.now(), orn, msgs }; treeCache.set(owner, r); return r;
+    },
+    async treeSend(to, p) {
+      const u = me(); if (!u || !myId) throw errOf('expired'); const id = myId + '_' + to; const b = F.writeBatch(db);
+      b.set(F.doc(db, 'treeWho', id), { from: myId, fromName: u.name, to, uid, at: F.serverTimestamp() });
+      b.set(F.doc(db, 'trees', to, 'orn', id), { k: p.k, at: F.serverTimestamp() });
+      b.set(F.doc(db, 'trees', to, 'msgs', id), { text: p.text, name: p.showName ? u.name : '', pub: !!p.pub, at: F.serverTimestamp() });
+      const r = await Promise.race([b.commit().then(() => 'ok'), wait(15000)]); treeCache.delete(to); return r;
+    },
+    async treeAll() {
+      const [w, m] = await Promise.all([F.getDocs(F.collection(db, 'treeWho')), F.getDocs(F.collectionGroup(db, 'msgs'))]);
+      const msgs = new Map(m.docs.map((d) => [d.id + '@' + d.ref.parent.parent.id, d.data()]));
+      return w.docs.map((d) => { const x = d.data(); const y = msgs.get(d.id + '@' + x.to) || {}; return { id: d.id, to: x.to, from: x.from, fromName: x.fromName, removed: !!x.removed, text: y.text || '', name: y.name || '', pub: !!y.pub, at: ms(x.at) || 0 }; }).sort((a, b) => b.at - a.at);
+    },
+    // المسح بيشيل الرسالة والزينة، ويسيب علامة «اتمسحت» عشان نفس الشخص ما يبعتش تاني لنفس الصاحب
+    async treeRemove(to, id) {
+      const b = F.writeBatch(db); b.delete(F.doc(db, 'trees', to, 'msgs', id)); b.delete(F.doc(db, 'trees', to, 'orn', id)); b.update(F.doc(db, 'treeWho', id), { removed: true });
+      await b.commit(); treeCache.delete(to); return true;
+    },
     async markAnswered(id, by, on = true) { try { await F.updateDoc(F.doc(db, 'questions', id), on ? { status: 'answered', answeredBy: by || '', answeredAt: F.serverTimestamp() } : { status: 'new', answeredBy: '', answeredAt: null }); return true; } catch (e) { console.warn(e); return false; } },
   };
 }

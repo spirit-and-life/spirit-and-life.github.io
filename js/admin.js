@@ -6,9 +6,10 @@ import { reportsTab } from './reports.js';
 import { $, $$, esc, APP, S, first, avatar, toast, topbar, burst, ICON, timeAgo } from './ui.js';
 import { userStats, readState, cairoDate, weeksSummary } from './stats.js';
 import { fmtTime, quizQs, quizReviewHTML } from './features.js';
+import { treeAdmin } from './tree.js';
 
 const CH = Array.from({ length: 50 }, (_, i) => ({ key: String(i + 1), label: `تكوين ${ar(i + 1)} — ${CH_TITLES[i]}` }));
-const TABS = [['home', 'نظرة عامة'], ['day', 'يوم بيوم'], ['weeks', 'أسابيع'], ['people', 'المشتركين'], ['qres', 'نتيجة الأسئلة'], ['blocked', 'الأرقام المحظورة'], ['asks', 'أسئلة المشتركين'], ['reports', 'التقارير'], ['bank', 'بنك الأسئلة'], ['exams', 'الامتحانات'], ['word', 'بيانات اليوم']];
+const TABS = [['home', 'نظرة عامة'], ['day', 'يوم بيوم'], ['weeks', 'أسابيع'], ['people', 'المشتركين'], ['qres', 'نتيجة الأسئلة'], ['tree', 'شجرة الكريسماس'], ['blocked', 'الأرقام المحظورة'], ['asks', 'أسئلة المشتركين'], ['reports', 'التقارير'], ['bank', 'بنك الأسئلة'], ['exams', 'الامتحانات'], ['word', 'بيانات اليوم']];
 const phoneOf = (u) => (S.contacts || {})[u.id] || u.phone || '';
 const wa = (u) => '2' + normPhone(phoneOf(u));
 const siteUrl = () => location.href.split('#')[0].replace(/admin\/?$/, '');
@@ -20,7 +21,7 @@ export async function vAdmin(tab = 'home', arg) {
   const T = TABS.find((x) => x[0] === tab) ? tab : 'home';
   const nav = `<div class="atabs">${TABS.map(([k, l]) => `<a href="#/admin/${k}" class="${k === T ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   APP.innerHTML = `<div class="view admin">${topbar()}<div class="hello"><h1>لوحة المسؤولين</h1><p>${ar(S.users.length)} مشترك في الرحلة</p></div>${nav}<div id="ab"></div></div>`;
-  ({ home, day: dayTab, weeks, people, blocked: blockedTab, asks: asksTab, qres: qresTab, reports: reportsTab, bank, exams: examsTab, word }[T])($('#ab'), arg);
+  ({ home, day: dayTab, weeks, people, blocked: blockedTab, asks: asksTab, qres: qresTab, tree: treeAdmin, reports: reportsTab, bank, exams: examsTab, word }[T])($('#ab'), arg);
   $('.atabs a.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 

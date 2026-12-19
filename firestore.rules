@@ -111,6 +111,41 @@ service cloud.firestore {
       );
       allow delete: if isServant() || (member() && resource.data.uid == request.auth.uid);
     }
+    // شجرة الكريسماس: كل مشترك ليه شجرة (trees/{صاحب الشجرة}). الراسل بيعمل ٣ مستندات مع بعض (batch) بنفس المعرّف «الراسل_صاحب الشجرة»، فمرة واحدة بس لكل صاحب:
+    //  treeWho = مين بعت لمين (المسؤولين بس بيشوفوه)، orn = الزينة (كل المشتركين بيشوفوها من غير الرسالة)، msgs = الرسالة نفسها
+    function who(id) { return getAfter(/databases/$(db)/documents/treeWho/$(id)).data; }
+    match /treeWho/{id} {
+      allow read: if isServant();
+      allow create: if owns(request.resource.data.from) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['from','fromName','to','uid','at'])
+        && request.resource.data.to is string && request.resource.data.to.matches('^[0-9a-f]{32}$') && request.resource.data.to != request.resource.data.from
+        && id == request.resource.data.from + '_' + request.resource.data.to
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() >= 2 && request.resource.data.fromName.size() <= 40
+        && request.resource.data.at == request.time
+        && exists(/databases/$(db)/documents/users/$(request.resource.data.to));
+      allow update: if isServant() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['removed']) && request.resource.data.removed is bool;
+      allow delete: if isServant();
+    }
+    match /trees/{owner}/orn/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.keys().hasOnly(['k','at'])
+        && request.resource.data.k in ['red','gold','blue','silver','star','gift','bell','candy','heart','sock']
+        && request.resource.data.at == request.time
+        && who(id).to == owner && who(id).uid == request.auth.uid;
+      allow delete: if isServant();
+    }
+    match /trees/{owner}/msgs/{id} {
+      allow create: if member() && request.resource.data.keys().hasOnly(['text','name','pub','at'])
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.name is string && (request.resource.data.name == '' || request.resource.data.name == who(id).fromName)
+        && request.resource.data.pub is bool && request.resource.data.at == request.time
+        && who(id).to == owner && who(id).uid == request.auth.uid;
+      // صاحب الشجرة بيقرا كل رسايله، وغيره بيقرا الرسايل اللي الراسل اختار إنها تبان لكل المستشفى بس
+      allow read: if isServant() || (member() && (resource.data.pub == true || owns(owner)));
+      allow delete: if isServant();
+    }
+    // المسؤولين بيقروا كل الرسايل مرة واحدة (collection group) من تبويب «شجرة الكريسماس»
+    match /{path=**}/msgs/{id} { allow read: if isServant(); }
     // المسؤولين: بكود بيتحدد مرة واحدة، وبعد كده بيتغيّر من Firebase بس
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
