@@ -69,7 +69,7 @@ const LIGHT_COLS = ['#ff5a5a', '#ffd34d', '#58b9ff', '#7dffb0', '#fff4d6'];
 
 // ---------------------------------------------------------------- المشهد 3D (كانفس 2D بإسقاط منظور، من غير مكتبات)
 // شجرة صنوبر حقيقية: ~٨ آلاف خصلة إبر على فروع مدلّية في ١٩ طابق، فوق قلب غامق، مع كور حمرا ودهبي وأنوار دافية وإكليل خرز دهبي
-const TOP = 1.2; const BOT = -0.86; const RB = 1.12;
+const TOP = 1.2; const BOT = -0.86; const RB = 0.98;
 const D = 5.4; const PITCH = 0.22; const YC = 0.02; const BANDS = 14; const ZR = 1.4;
 const envR = (y) => { const u = Math.min(1, Math.max(0, (TOP - y) / (TOP - BOT))); return 0.04 + (RB - 0.04) * Math.pow(u, 0.96); };
 const LDIR = (() => { const v = [-0.45, 0.75, 0.55]; const l = Math.hypot(...v); return v.map((x) => x / l); })();
@@ -84,11 +84,11 @@ function makeBough(seed, shade) {
   g.fillStyle = 'rgba(0,14,6,.42)'; g.beginPath(); g.ellipse(OX + AX * 0.5, OY + 3, AX * 0.5, 22, 0, 0, 7); g.fill();
   g.strokeStyle = '#3d2615'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(OX - 8, OY); g.lineTo(OX + AX, OY); g.stroke();
   const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
-  const dark = [3, 30, 14], mid = [16, 86, 38], lite = [74, 160, 70];
-  const nd = []; for (let i = 0; i < 190; i++) { const t = Math.pow(r(), 0.85); nd.push({ t, side: r() < 0.5 ? -1 : 1, up: r() < 0.28, j: r() }); }
+  const dark = [5, 40, 19], mid = [24, 104, 46], lite = [104, 190, 88];
+  const nd = []; for (let i = 0; i < 300; i++) { const t = Math.pow(r(), 0.85); nd.push({ t, side: r() < 0.5 ? -1 : 1, up: r() < 0.28, j: r() }); }
   nd.sort((p, q) => p.up - q.up || p.t - q.t);
   for (const n of nd) {
-    const th = (n.up ? 0.18 : 0.62 + 0.45 * (1 - n.t)) * (0.85 + 0.3 * n.j); const len = (n.up ? 22 : 44 - 22 * n.t) * (0.8 + 0.4 * r());
+    const th = (n.up ? 0.2 : 0.7 + 0.5 * (1 - n.t)) * (0.85 + 0.3 * n.j); const len = (n.up ? 24 : 50 - 26 * n.t) * (0.8 + 0.4 * r());
     const x0 = OX + n.t * (AX - 14), y0 = OY + (n.up ? -3 : 0); const x1 = x0 + Math.cos(th) * len, y1 = y0 + n.side * Math.sin(th) * len * (n.up ? 0.6 : 1) - (n.up ? 7 : 0);
     const tone = Math.min(1, n.t * 0.55 + (n.up ? 0.38 : 0) + r() * 0.3);
     const col = tone < 0.5 ? mix(dark, mid, tone * 2) : mix(mid, lite, (tone - 0.5) * 2);
@@ -96,21 +96,21 @@ function makeBough(seed, shade) {
     if (r() < 0.35) { g.strokeStyle = 'rgba(190,240,150,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + (x1 - x0) * 0.55, y0 + (y1 - y0) * 0.55); g.lineTo(x1, y1); g.stroke(); }
   }
   g.globalCompositeOperation = 'source-atop';
-  if (shade === 0) { g.fillStyle = 'rgba(0,12,5,.62)'; g.fillRect(0, 0, 230, 110); }
-  else if (shade === 1) { g.fillStyle = 'rgba(0,12,5,.3)'; g.fillRect(0, 0, 230, 110); }
-  else if (shade === 3) { g.fillStyle = 'rgba(255,238,170,.3)'; g.fillRect(0, 0, 230, 110); }
+  if (shade === 0) { g.fillStyle = 'rgba(0,12,5,.5)'; g.fillRect(0, 0, 230, 110); }
+  else if (shade === 1) { g.fillStyle = 'rgba(0,12,5,.2)'; g.fillRect(0, 0, 230, 110); }
+  else if (shade === 3) { g.fillStyle = 'rgba(255,240,170,.26)'; g.fillRect(0, 0, 230, 110); }
   return c;
 }
 function boughs() { if (!BOUGH.length) for (let v = 0; v < 2; v++) BOUGH.push([0, 1, 2, 3].map((sh) => makeBough(31 + v * 17, sh))); return BOUGH; }
 
 function buildBoughs() {
-  const rnd = mulberry(11); const out = []; const NT = 22;
+  const rnd = mulberry(11); const out = []; const NT = 25;
   for (let i = 0; i < NT; i++) {
-    const u = i / (NT - 1); const y0 = -0.84 + u * 1.96; const L = envR(y0) + 0.06; const m = Math.round(15 - 8 * u); const off = rnd() * 6.283;
+    const u = i / (NT - 1); const y0 = -0.84 + u * 1.96; const L = envR(y0) + 0.06; const m = Math.round(17 - 9 * u); const off = rnd() * 6.283;
     for (let j = 0; j < m; j++) {
       const a = off + ((j + (rnd() - 0.5) * 0.45) / m) * 6.283; const ca = Math.cos(a), sa = Math.sin(a); const Lj = L * (0.9 + 0.18 * rnd());
-      const H0 = 0.46 * Lj + 0.05; const Wb = Math.min(0.44, 0.85 * Lj + 0.12); const nb = Math.max(2, Math.round(1.5 + 2.6 * Lj)); const sz = Wb / 0.44;
-      const at = (s) => { const r = s * Lj; return [ca * r, y0 + H0 * Math.pow(Math.max(0, 1 - s), 1.1), sa * r]; };
+      const H0 = 0.2 * Lj + 0.04; const Wb = Math.min(0.46, 0.9 * Lj + 0.12); const nb = Math.max(2, Math.round(2 + 3 * Lj)); const sz = Wb / 0.44;
+      const at = (s) => { const r = s * Lj; return [ca * r, y0 + H0 * Math.pow(Math.max(0, 1 - s), 1.0) - 0.03 * Lj * s * s, sa * r]; };
       for (let k = 0; k < nb; k++) {
         const s0 = Math.max(0.04, (k / nb) * 0.95 + (rnd() - 0.5) * 0.06); const s1 = Math.min(1.04, s0 + Wb / Lj);
         const p = at(s0), q = at(s1); const nn = Math.hypot(ca * 0.7, 0.6, sa * 0.7);
@@ -132,7 +132,7 @@ function buildFaces() {
     F.push({ pts, n, base, cen: [cx, pts.reduce((s, p) => s + p[1], 0) / pts.length, cz] });
   };
   // قلب الشجرة (غامق) عشان الفراغات بين الإبر ما تبانش خلفية
-  const NS = 22; const apex = [0, TOP - 0.03, 0]; const by = -0.82; const br = 0.78;
+  const NS = 22; const apex = [0, TOP - 0.03, 0]; const by = -0.82; const br = 0.66;
   for (let j = 0; j < NS; j++) {
     const a0 = (j / NS) * Math.PI * 2, a1 = ((j + 1) / NS) * Math.PI * 2;
     add([apex, [Math.cos(a0) * br, by, Math.sin(a0) * br], [Math.cos(a1) * br, by, Math.sin(a1) * br]], [9, 38, 20]);
@@ -146,7 +146,7 @@ function buildFaces() {
 }
 const FACES = buildFaces();
 // كور حمرا ودهبي ثابتة بين الفروع + أنوار دافية + إكليل خرز دهبي + نجمة
-const BASE_BALLS = Array.from({ length: 46 }, (_, i) => { const k = i % 7; const row = Math.floor(i / 5); const y = -0.7 + ((row + 0.5 + (hash('r' + i) - 0.5) * 0.7) / 9.4) * 1.62; return { y, a: ((i % 5) / 5 + hash('a' + i) * 0.16 + row * 0.13) * Math.PI * 2, k: k === 2 || k === 5 || k === 0 ? 'gold' : 'red' }; });
+const BASE_BALLS = Array.from({ length: 66 }, (_, i) => { const k = i % 7; const row = Math.floor(i / 6); const y = -0.7 + ((row + 0.5 + (hash('r' + i) - 0.5) * 0.7) / 11.2) * 1.66; return { y, a: ((i % 6) / 6 + hash('a' + i) * 0.1 + row * 0.083) * Math.PI * 2, k: k === 2 || k === 5 || k === 0 ? 'gold' : 'red' }; });
 const LIGHTS = Array.from({ length: 84 }, (_, i) => { const s = (i + 0.5) / 84; const y = 1.0 - s * 1.78; return { y, a: s * 9 * Math.PI * 2 + 0.6, ph: i * 1.7, col: i % 7 === 3 ? 1 : 0 }; });
 const GARLAND = Array.from({ length: 260 }, (_, i) => { const s = i / 259; const y = 1.0 - s * 1.74; return { y, a: s * 5.2 * Math.PI * 2 + 2, sag: Math.sin(((s * 5.2) % 1) * Math.PI) }; });
 const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.075 : 0.175; const a = -Math.PI / 2 + i * Math.PI / 5; return [Math.cos(a) * r, Math.sin(a) * r]; });
@@ -177,9 +177,9 @@ export function treeScene(cv, { onTap } = {}) {
     // الأرض (تلج) وظل
     const g0 = P(0, -1.2, 0); const rx = 1.4 * g0[2];
     ctx.globalAlpha = 1; let gr = ctx.createRadialGradient(g0[0], g0[1], rx * 0.1, g0[0], g0[1], rx);
-    gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.6, 'rgba(190,220,245,.28)'); gr.addColorStop(1, 'rgba(190,220,245,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,.3)'); gr.addColorStop(.55, 'rgba(190,220,245,.14)'); gr.addColorStop(1, 'rgba(190,220,245,0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(g0[0], g0[1], rx, rx * 0.3, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(6,26,51,.28)'; ctx.beginPath(); ctx.ellipse(g0[0], g0[1] - rx * 0.02, rx * 0.5, rx * 0.12, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(2,12,28,.4)'; ctx.beginPath(); ctx.ellipse(g0[0], g0[1] - rx * 0.02, rx * 0.62, rx * 0.15, 0, 0, 7); ctx.fill();
 
     const items = []; hits = [];
     // أوجه الشجرة
@@ -204,7 +204,7 @@ export function treeScene(cv, { onTap } = {}) {
     // كور صغيرة ثابتة
     for (const B of BASE_BALLS) {
       const r = envR(B.y) + 0.1; const p = P(Math.cos(B.a) * r, B.y, Math.sin(B.a) * r);
-      items.push({ z: p[3] + 0.34, k: 3, p, img: sprite(B.k), sz: 0.105, hang: 0 });
+      items.push({ z: p[3] + 0.34, k: 3, p, img: sprite(B.k), sz: 0.125, hang: 0 });
     }
     // الغصون: بتتقسم لشرايح عمق، وكل غصن بيتميّل ويتقصّر حسب زاوية الرؤية وبيتلوّن حسب الإضاءة
     const NB = NEEDLES.d; const cnt = NEEDLES.n; const bk = bkts; const BG = boughs(); BOUGH_SPR = BG;
