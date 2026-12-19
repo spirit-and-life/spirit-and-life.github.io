@@ -146,9 +146,9 @@ function buildFaces() {
 }
 const FACES = buildFaces();
 // كور حمرا ودهبي ثابتة بين الفروع + أنوار دافية + إكليل خرز دهبي + نجمة
-const BASE_BALLS = Array.from({ length: 36 }, (_, i) => { const k = i % 7; const row = Math.floor(i / 6); const y = -0.7 + ((row + 0.5 + (hash('r' + i) - 0.5) * 0.7) / 6.2) * 1.66; return { y, a: ((i % 6) / 6 + hash('a' + i) * 0.1 + row * 0.083) * Math.PI * 2, k: k === 2 || k === 5 || k === 0 ? 'gold' : 'red' }; });
-const LIGHTS = Array.from({ length: 48 }, (_, i) => { const s = (i + 0.5) / 48; const y = 1.0 - s * 1.78; return { y, a: s * 9 * Math.PI * 2 + 0.6, ph: i * 1.7, col: i % 7 === 3 ? 1 : 0 }; });
-const GARLAND = Array.from({ length: 170 }, (_, i) => { const s = i / 169; const y = 1.0 - s * 1.74; return { y, a: s * 5.2 * Math.PI * 2 + 2, sag: Math.sin(((s * 5.2) % 1) * Math.PI) }; });
+const BASE_BALLS = Array.from({ length: 14 }, (_, i) => { const k = i % 7; const row = Math.floor(i / 6); const y = -0.7 + ((row + 0.5 + (hash('r' + i) - 0.5) * 0.7) / 2.6) * 1.66; return { y, a: ((i % 6) / 6 + hash('a' + i) * 0.1 + row * 0.083) * Math.PI * 2, k: k === 2 || k === 5 || k === 0 ? 'gold' : 'red' }; });
+const LIGHTS = Array.from({ length: 30 }, (_, i) => { const s = (i + 0.5) / 30; const y = 1.0 - s * 1.78; return { y, a: s * 9 * Math.PI * 2 + 0.6, ph: i * 1.7, col: i % 7 === 3 ? 1 : 0 }; });
+const GARLAND = Array.from({ length: 110 }, (_, i) => { const s = i / 109; const y = 1.0 - s * 1.74; return { y, a: s * 5.2 * Math.PI * 2 + 2, sag: Math.sin(((s * 5.2) % 1) * Math.PI) }; });
 const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.075 : 0.175; const a = -Math.PI / 2 + i * Math.PI / 5; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
 function ornPos(i) {
