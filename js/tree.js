@@ -315,7 +315,7 @@ export function treeScene(cv, { onTap } = {}) {
 }
 
 // ---------------------------------------------------------------- الصفحة
-let seq = 0; let scene = null; let draft = { text: '', k: 'red', name: true, pub: false };
+let seq = 0; let scene = null; let draft = { text: '', k: 'red', name: true, pub: true };
 const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SUB = '«وَالنُّورُ يُضِيءُ فِي الظُّلْمَةِ» (يوحنا ١: ٥)';
