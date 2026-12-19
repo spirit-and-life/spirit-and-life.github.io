@@ -68,60 +68,78 @@ function glow(col) {
 const LIGHT_COLS = ['#ff5a5a', '#ffd34d', '#58b9ff', '#7dffb0', '#fff4d6'];
 
 // ---------------------------------------------------------------- المشهد 3D (كانفس 2D بإسقاط منظور، من غير مكتبات)
-const TIERS = [
-  { b: -0.9, a: -0.05, R: 1.05, c: [22, 88, 56] }, { b: -0.5, a: 0.35, R: 0.85, c: [27, 101, 62] },
-  { b: -0.1, a: 0.72, R: 0.65, c: [32, 114, 69] }, { b: 0.28, a: 1.08, R: 0.45, c: [38, 127, 77] },
-];
-const NS = 22; const D = 5.4; const PITCH = 0.25; const YC = 0.06;
-const envR = (y) => { let r = 0.05; for (const T of TIERS) if (y >= T.b - 0.02 && y <= T.a) r = Math.max(r, T.R * (T.a - y) / (T.a - T.b)); return r * 0.94; };
+// شجرة صنوبر حقيقية: ~٨ آلاف خصلة إبر على فروع مدلّية في ١٩ طابق، فوق قلب غامق، مع كور حمرا ودهبي وأنوار دافية وإكليل خرز دهبي
+const TOP = 1.2; const BOT = -0.86; const RB = 1.12;
+const D = 5.4; const PITCH = 0.22; const YC = 0.02; const BANDS = 14; const ZR = 1.4;
+const envR = (y) => { const u = Math.min(1, Math.max(0, (TOP - y) / (TOP - BOT))); return 0.04 + (RB - 0.04) * Math.pow(u, 0.96); };
 const LDIR = (() => { const v = [-0.45, 0.75, 0.55]; const l = Math.hypot(...v); return v.map((x) => x / l); })();
+const SHADES = ['#04180b', '#082a12', '#0e3d1a', '#16521f', '#1f6a2a', '#2d8138', '#4c9c4b'];
+const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+function buildNeedles() {
+  const rnd = mulberry(7); const out = []; const NT = 21;
+  const nrm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  for (let i = 0; i < NT; i++) {
+    const u = i / (NT - 1); const y0 = -0.86 + u * 1.98; const L = envR(y0) + 0.04; const m = Math.round(14 - 8 * u); const off = rnd() * 6.283;
+    for (let j = 0; j < m; j++) {
+      const a = off + ((j + (rnd() - 0.5) * 0.5) / m) * 6.283; const ca = Math.cos(a), sa = Math.sin(a); const Lj = L * (0.88 + 0.2 * rnd());
+      const H0 = 0.46 * Lj + 0.05; const steps = Math.max(4, Math.round(5 + 9 * Lj / 1.1));
+      for (let q = 0; q < steps; q++) {
+        const s = 0.1 + 0.92 * ((q + rnd() * 0.8) / steps); const r = s * Lj; const y = y0 + H0 * Math.pow(Math.max(0, 1 - s), 1.1);
+        const bx = ca * r, bz = sa * r; const t = nrm([ca, -0.35, sa]); const ao = 0.12 + 0.88 * Math.min(1, s * 1.25);
+        for (let k = 0; k < 5; k++) {
+          const ls = k === 4 ? 0 : (k % 2 ? 1 : -1); const lat = [-sa, 0, ca];
+          const d = nrm([t[0] * 0.9 + lat[0] * ls * (0.38 + 0.4 * rnd()), t[1] * 0.9 + (k === 4 ? 0.55 : (rnd() - 0.45) * 0.5), t[2] * 0.9 + lat[2] * ls * (0.38 + 0.4 * rnd())]);
+          const len = (0.125 - 0.04 * s) * (0.75 + 0.5 * rnd()); const p0 = [bx + lat[0] * ls * 0.02, y, bz + lat[2] * ls * 0.02];
+          const n = nrm([ca * 0.75, 0.6 + (rnd() - 0.5) * 0.4, sa * 0.75]);
+          out.push(p0[0], p0[1], p0[2], p0[0] + d[0] * len, p0[1] + d[1] * len, p0[2] + d[2] * len, n[0], n[1], n[2], ao, (rnd() - 0.5) * 0.22);
+        }
+      }
+    }
+  }
+  return { d: new Float32Array(out), n: out.length / 11 };
+}
+const NEEDLES = buildNeedles();
 
 function buildFaces() {
   const F = [];
-  const add = (pts, base, snow) => {
+  const add = (pts, base) => {
     const [a, b, c] = pts; const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map((x) => x / l);
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[2], 0) / pts.length;
     if (n[0] * cx + n[2] * cz < 0) n = n.map((x) => -x);
-    F.push({ pts, n, base, snow, cen: [cx, pts.reduce((s, p) => s + p[1], 0) / pts.length, cz] });
+    F.push({ pts, n, base, cen: [cx, pts.reduce((s, p) => s + p[1], 0) / pts.length, cz] });
   };
-  TIERS.forEach((T, ti) => {
-    const h = T.a - T.b; const apex = [0, T.a, 0]; const M = [], P = [];
-    for (let j = 0; j < NS; j++) {
-      const ang = (j / NS) * Math.PI * 2; const odd = j % 2; const co = Math.cos(ang), si = Math.sin(ang);
-      M.push([co * T.R * 0.5, T.b + h * 0.5, si * T.R * 0.5]);
-      const rr = T.R * (odd ? 0.84 : 1); P.push([co * rr, T.b + (odd ? 0.07 : 0), si * rr]);
-    }
-    for (let j = 0; j < NS; j++) {
-      const j1 = (j + 1) % NS; const k = 0.88 + 0.24 * hash(ti + ':' + j); const base = T.c.map((x) => x * k);
-      add([apex, M[j], M[j1]], base, 0);
-      add([M[j], M[j1], P[j1], P[j]], base, hash('s' + ti + ':' + j) > 0.78 ? 0.16 : 0);
-    }
-  });
+  // قلب الشجرة (غامق) عشان الفراغات بين الإبر ما تبانش خلفية
+  const NS = 22; const apex = [0, TOP - 0.03, 0]; const by = -0.82; const br = 0.78;
+  for (let j = 0; j < NS; j++) {
+    const a0 = (j / NS) * Math.PI * 2, a1 = ((j + 1) / NS) * Math.PI * 2;
+    add([apex, [Math.cos(a0) * br, by, Math.sin(a0) * br], [Math.cos(a1) * br, by, Math.sin(a1) * br]], [9, 38, 20]);
+  }
   const TR = 8;
   for (let j = 0; j < TR; j++) {
-    const a0 = (j / TR) * Math.PI * 2, a1 = ((j + 1) / TR) * Math.PI * 2; const r = 0.15;
-    add([[Math.cos(a0) * r, -1.2, Math.sin(a0) * r], [Math.cos(a1) * r, -1.2, Math.sin(a1) * r], [Math.cos(a1) * r, -0.86, Math.sin(a1) * r], [Math.cos(a0) * r, -0.86, Math.sin(a0) * r]], [96, 62, 38], 0);
+    const a0 = (j / TR) * Math.PI * 2, a1 = ((j + 1) / TR) * Math.PI * 2; const r = 0.09;
+    add([[Math.cos(a0) * r, -1.22, Math.sin(a0) * r], [Math.cos(a1) * r, -1.22, Math.sin(a1) * r], [Math.cos(a1) * r, -0.8, Math.sin(a1) * r], [Math.cos(a0) * r, -0.8, Math.sin(a0) * r]], [92, 58, 34]);
   }
   return F;
 }
 const FACES = buildFaces();
-// زينة ثابتة بسيطة: كور صغيرة + نجمة فوق + أنوار + إكليل دهبي
-const BASE_BALLS = [[0.7, -0.62, 'red'], [2.6, -0.68, 'gold'], [4.4, -0.55, 'blue'], [1.5, -0.2, 'gold'], [3.4, -0.1, 'red'], [5.4, -0.15, 'silver'], [0.3, 0.3, 'blue'], [2.2, 0.4, 'red'], [4.2, 0.5, 'gold']];
-const LIGHTS = Array.from({ length: 44 }, (_, i) => { const s = (i + 0.5) / 44; const y = 0.98 - s * 1.74; return { y, a: s * 7.2 * Math.PI * 2 + 0.6, ph: i * 1.7, col: i % 5 }; });
-const GARLAND = Array.from({ length: 150 }, (_, i) => { const s = i / 149; const y = 0.96 - s * 1.72; return { y, a: s * 4.6 * Math.PI * 2 + 2 }; });
-const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.07 : 0.17; const a = -Math.PI / 2 + i * Math.PI / 5; return [Math.cos(a) * r, Math.sin(a) * r]; });
+// كور حمرا ودهبي ثابتة بين الفروع + أنوار دافية + إكليل خرز دهبي + نجمة
+const BASE_BALLS = Array.from({ length: 46 }, (_, i) => { const k = i % 7; const row = Math.floor(i / 5); const y = -0.7 + ((row + 0.5 + (hash('r' + i) - 0.5) * 0.7) / 9.4) * 1.62; return { y, a: ((i % 5) / 5 + hash('a' + i) * 0.16 + row * 0.13) * Math.PI * 2, k: k === 2 || k === 5 || k === 0 ? 'gold' : 'red' }; });
+const LIGHTS = Array.from({ length: 84 }, (_, i) => { const s = (i + 0.5) / 84; const y = 1.0 - s * 1.78; return { y, a: s * 9 * Math.PI * 2 + 0.6, ph: i * 1.7, col: i % 7 === 3 ? 1 : 0 }; });
+const GARLAND = Array.from({ length: 260 }, (_, i) => { const s = i / 259; const y = 1.0 - s * 1.74; return { y, a: s * 5.2 * Math.PI * 2 + 2, sag: Math.sin(((s * 5.2) % 1) * Math.PI) }; });
+const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.075 : 0.175; const a = -Math.PI / 2 + i * Math.PI / 5; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
 function ornPos(i) {
-  const t = (i * 0.6180339887 + 0.13) % 1; const y = -0.78 + (0.1 + 0.82 * t) * 1.62; const a = i * 2.39996323 + 0.5;
-  const r = envR(y) * 0.97 + 0.03; return [Math.cos(a) * r, y, Math.sin(a) * r];
+  const t = (i * 0.6180339887 + 0.13) % 1; const y = -0.74 + (0.08 + 0.84 * t) * 1.62; const a = i * 2.39996323 + 0.5;
+  const r = envR(y) * 0.98 + 0.02; return [Math.cos(a) * r, y, Math.sin(a) * r];
 }
 
 export function treeScene(cv, { onTap } = {}) {
   const ctx = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, raf = 0, alive = true, last = performance.now(), dirty = true;
-  const st = { rot: 0.7, vel: 0.35, drag: false, lx: 0, lt: 0, moved: 0, t0: 0, orn: [], born: new Map(), me: '', focus: '', focusAt: 0 };
-  let hits = []; const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, v: 0.03 + Math.random() * 0.06, w: Math.random() * 6, f: Math.random() < 0.35 }));
-  const resize = () => { const r = cv.getBoundingClientRect(); if (!r.width) return; dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty = true; };
+  const st = { stride: 1, ms: 0, nf: 0, rot: 0.7, vel: 0.35, drag: false, lx: 0, lt: 0, moved: 0, t0: 0, orn: [], born: new Map(), me: '', focus: '', focusAt: 0 };
+  let hits = []; const bkts = Array.from({ length: BANDS }, () => SHADES.map(() => [])); const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, v: 0.03 + Math.random() * 0.06, w: Math.random() * 6, f: Math.random() < 0.35 }));
+  const resize = () => { const r = cv.getBoundingClientRect(); if (!r.width) return; dpr = Math.min(1.5, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty = true; };
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null; ro && ro.observe(cv); resize();
 
   function render(now, dt) {
@@ -136,9 +154,9 @@ export function treeScene(cv, { onTap } = {}) {
     ctx.fillStyle = '#fff';
     for (const p of snow) { if (p.f) continue; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r * 0.8, 0, 7); ctx.fill(); }
     // الأرض (تلج) وظل
-    const g0 = P(0, -1.2, 0); const rx = 1.55 * g0[2];
+    const g0 = P(0, -1.2, 0); const rx = 1.4 * g0[2];
     ctx.globalAlpha = 1; let gr = ctx.createRadialGradient(g0[0], g0[1], rx * 0.1, g0[0], g0[1], rx);
-    gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.7, 'rgba(206,230,246,.6)'); gr.addColorStop(1, 'rgba(206,230,246,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.6, 'rgba(190,220,245,.28)'); gr.addColorStop(1, 'rgba(190,220,245,0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(g0[0], g0[1], rx, rx * 0.3, 0, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(6,26,51,.28)'; ctx.beginPath(); ctx.ellipse(g0[0], g0[1] - rx * 0.02, rx * 0.5, rx * 0.12, 0, 0, 7); ctx.fill();
 
@@ -150,25 +168,44 @@ export function treeScene(cv, { onTap } = {}) {
       const pts = fc.pts.map((p) => P(p[0], p[1], p[2])); const c = P(fc.cen[0], fc.cen[1], fc.cen[2]);
       const lam = Math.max(0, n[0] * LDIR[0] + n[1] * LDIR[1] + n[2] * LDIR[2]); const it = Math.min(1.45, 0.4 + 0.95 * lam);
       let r = fc.base[0] * it, g = fc.base[1] * it, b = fc.base[2] * it;
-      if (fc.snow) { r += (235 - r) * fc.snow; g += (245 - g) * fc.snow; b += (250 - b) * fc.snow; }
-      items.push({ z: c[3], k: 0, pts, col: `rgb(${r | 0},${g | 0},${b | 0})` });
+      items.push({ z: c[3] - 3, k: 0, pts, col: `rgb(${r | 0},${g | 0},${b | 0})` });
     }
     // إكليل دهبي
-    let prev = null;
     for (const gp of GARLAND) {
-      const r = envR(gp.y) + 0.045; const p = P(Math.cos(gp.a) * r, gp.y, Math.sin(gp.a) * r);
-      if (prev) items.push({ z: (p[3] + prev[3]) / 2 + 0.06, k: 1, a: prev, b: p });
-      prev = p;
+      const r = envR(gp.y) * (0.99 - 0.06 * gp.sag) + 0.02; const p = P(Math.cos(gp.a) * r, gp.y - 0.05 * gp.sag, Math.sin(gp.a) * r);
+      items.push({ z: p[3] + 0.05, k: 1, p });
     }
     // أنوار
     for (const L of LIGHTS) {
-      const r = envR(L.y) + 0.06; const p = P(Math.cos(L.a) * r, L.y, Math.sin(L.a) * r);
-      items.push({ z: p[3] + 0.08, k: 2, p, img: glow(LIGHT_COLS[L.col]), al: reduce ? 0.9 : 0.5 + 0.5 * Math.sin(t * 2.6 + L.ph), sz: 0.075 });
+      const r = envR(L.y) * 0.95 + 0.03; const p = P(Math.cos(L.a) * r, L.y, Math.sin(L.a) * r);
+      items.push({ z: p[3] + 0.08, k: 2, p, img: glow(L.col ? '#ffb347' : '#fff1c9'), al: reduce ? 0.9 : 0.62 + 0.38 * Math.sin(t * 2.2 + L.ph), sz: 0.06 });
     }
     // كور صغيرة ثابتة
-    for (const [a, y, k] of BASE_BALLS) {
-      const r = envR(y) * 0.97 + 0.03; const p = P(Math.cos(a) * r, y, Math.sin(a) * r);
-      items.push({ z: p[3] + 0.1, k: 3, p, img: sprite(k), sz: 0.12, hang: 0 });
+    for (const B of BASE_BALLS) {
+      const r = envR(B.y) * 0.96 + 0.02; const p = P(Math.cos(B.a) * r, B.y, Math.sin(B.a) * r);
+      items.push({ z: p[3] + 0.1, k: 3, p, img: sprite(B.k), sz: 0.105, hang: 0 });
+    }
+    // إبر الشجرة: بتتقسم لشرايح عمق وبتترسم كل شريحة على دفعات حسب درجة اللون (سريع حتى مع آلاف الخصل)
+    const NB = NEEDLES.d; const cnt = NEEDLES.n; const bk = bkts;
+    for (const row of bk) for (const a of row) a.length = 0;
+    const stp = st.stride;
+    for (let i = 0; i < cnt; i += stp) {
+      const o = i * 11; let x = NB[o], y = NB[o + 1] - YC, z = NB[o + 2];
+      const X0 = x * cy + z * sy, Z0 = -x * sy + z * cy, Y0 = y * cp - Z0 * sp, W0 = y * sp + Z0 * cp;
+      x = NB[o + 3]; y = NB[o + 4] - YC; z = NB[o + 5];
+      const X1 = x * cy + z * sy, Z1 = -x * sy + z * cy, Y1 = y * cp - Z1 * sp, W1 = y * sp + Z1 * cp;
+      const nx = NB[o + 6], ny = NB[o + 7], nz = NB[o + 8]; const nX = nx * cy + nz * sy, nZ = -nx * sy + nz * cy, nY = ny * cp - nZ * sp, nW = ny * sp + nZ * cp;
+      const lam = Math.max(0, nX * LDIR[0] + nY * LDIR[1] + nW * LDIR[2]); const ao = NB[o + 9];
+      let I = 0.07 + 0.3 * ao + 0.72 * lam * ao + NB[o + 10] * 0.8; I = I < 0 ? 0 : I > 0.999 ? 0.999 : I;
+      const zm = (W0 + W1) / 2; let band = Math.floor(((zm + ZR) / (2 * ZR)) * BANDS); band = band < 0 ? 0 : band >= BANDS ? BANDS - 1 : band;
+      const s0 = f / (D - W0), s1 = f / (D - W1); const arr = bk[band][Math.floor(I * SHADES.length)];
+      arr.push(cx0 + X0 * s0, cy0 - Y0 * s0, cx0 + X1 * s1, cy0 - Y1 * s1);
+    }
+    for (let b = 0; b < BANDS; b++) items.push({ z: (b + 0.5) / BANDS * 2 * ZR - ZR, k: 5, band: b });
+    // رجلين الستاند (دهبي)
+    for (let j = 0; j < 3; j++) {
+      const a = j * 2.0944 + 0.5; const p0 = P(0, -1.2, 0), p1 = P(Math.cos(a) * 0.5, -1.29, Math.sin(a) * 0.5);
+      items.push({ z: (p0[3] + p1[3]) / 2, k: 1, leg: [p0, p1] });
     }
     // الزينة اللي اتكتبت (رسايل)
     const n = st.orn.length; const base = Math.max(0.15, Math.min(0.25, 0.26 - n * 0.0011));
@@ -183,7 +220,16 @@ export function treeScene(cv, { onTap } = {}) {
 
     for (const it of items) {
       if (it.k === 0) { ctx.beginPath(); ctx.moveTo(it.pts[0][0], it.pts[0][1]); for (let i = 1; i < it.pts.length; i++) ctx.lineTo(it.pts[i][0], it.pts[i][1]); ctx.closePath(); ctx.fillStyle = it.col; ctx.strokeStyle = it.col; ctx.lineWidth = 0.8; ctx.globalAlpha = 1; ctx.fill(); ctx.stroke(); }
-      else if (it.k === 1) { ctx.globalAlpha = 1; ctx.strokeStyle = '#f0c75a'; ctx.lineWidth = Math.max(1.2, it.a[2] * 0.016); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(it.a[0], it.a[1]); ctx.lineTo(it.b[0], it.b[1]); ctx.stroke(); }
+      else if (it.k === 1) {
+        ctx.globalAlpha = 1;
+        if (it.leg) { ctx.strokeStyle = '#d9a93a'; ctx.lineWidth = Math.max(2, it.leg[0][2] * 0.012); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(it.leg[0][0], it.leg[0][1]); ctx.lineTo(it.leg[1][0], it.leg[1][1]); ctx.stroke(); }
+        else { const rr = Math.max(1.3, it.p[2] * 0.0105); const gg = ctx.createRadialGradient(it.p[0] - rr * 0.3, it.p[1] - rr * 0.3, 0, it.p[0], it.p[1], rr); gg.addColorStop(0, '#fff3b0'); gg.addColorStop(0.5, '#e8b93f'); gg.addColorStop(1, '#a8741a'); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(it.p[0], it.p[1], rr, 0, 7); ctx.fill(); }
+      }
+      else if (it.k === 5) {
+        const sc = f / (D - it.z); ctx.lineCap = 'round'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, sc * 0.0125 * (st.stride > 1 ? 1.35 : 1));
+        const row = bkts[it.band];
+        for (let sh = 0; sh < row.length; sh++) { const a = row[sh]; if (!a.length) continue; ctx.strokeStyle = SHADES[sh]; ctx.beginPath(); for (let i = 0; i < a.length; i += 4) { ctx.moveTo(a[i], a[i + 1]); ctx.lineTo(a[i + 2], a[i + 3]); } ctx.stroke(); }
+      }
       else if (it.k === 2) { const s = it.p[2] * it.sz; ctx.globalAlpha = Math.max(0, it.al); ctx.drawImage(it.img, it.p[0] - s, it.p[1] - s, s * 2, s * 2); }
       else if (it.k === 3) {
         const w = it.p[2] * it.sz; const h = w * 112 / 96; ctx.globalAlpha = 1;
@@ -193,13 +239,11 @@ export function treeScene(cv, { onTap } = {}) {
         if (it.id) hits.push({ id: it.id, x: it.p[0], y: top + h * 0.55, r: Math.max(13, w * 0.62) });
       } else if (it.k === 4) {
         const sx = it.p[0], sy2 = it.p[1], s = it.p[2]; const pulse = reduce ? 1 : 0.85 + 0.15 * Math.sin(t * 2);
-        ctx.globalAlpha = 0.9 * pulse; const gs = s * 0.9; ctx.drawImage(glow('#ffd34d'), sx - gs / 2, sy2 - gs / 2, gs, gs);
-        // نجمة بسمك صغير: وشّين (الأبعد الأول) وبتلف مع الشجرة
-        const faces = [-0.035, 0.035].map((dz) => ({ dz, pts: STAR.map(([x, y]) => P(x, 1.26 + y, dz)) })).sort((a, b) => a.pts[0][3] - b.pts[0][3]);
-        for (const fc of faces) {
-          ctx.beginPath(); fc.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
-          ctx.globalAlpha = 1; ctx.fillStyle = fc.dz > 0 ? '#ffe58a' : '#f2b636'; ctx.strokeStyle = '#b8801a'; ctx.lineWidth = 1; ctx.fill(); ctx.stroke();
-        }
+        ctx.globalAlpha = 0.9 * pulse; const gs = s * 0.7; ctx.drawImage(glow('#ffd98a'), sx - gs / 2, sy2 - gs / 2, gs, gs);
+        // نجمة دايمًا وشّها ناحية الكاميرا (زي الصورة) وبسمك بسيط
+        const R = s * 0.2 * (1 + 0.02 * Math.sin(t * 2)); const draw = (dx, dy, fill) => { ctx.beginPath(); STAR.forEach((q, i) => { const x = sx + dx + (q[0] / 0.175) * R, y = sy2 + dy + (q[1] / 0.175) * R; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+        ctx.globalAlpha = 1; ctx.lineJoin = 'round'; draw(R * 0.07, R * 0.08, '#a97a22'); draw(0, 0, '#f1d27a'); ctx.strokeStyle = '#fff2bd'; ctx.lineWidth = Math.max(1, R * 0.06); ctx.stroke();
+        ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(sx, sy2 - R); ctx.lineTo(sx - R * 0.22, sy2 - R * 0.28); ctx.lineTo(sx, sy2); ctx.lineTo(sx + R * 0.22, sy2 - R * 0.28); ctx.closePath(); ctx.fillStyle = '#fff6cf'; ctx.fill();
       }
     }
     // ثلج قدّام
@@ -218,7 +262,7 @@ export function treeScene(cv, { onTap } = {}) {
     if (anim) { for (const p of snow) { p.y += p.v * dt; p.w += dt; p.x += Math.sin(p.w) * 0.01 * dt * 8; if (p.y > 1.02) { p.y = -0.02; p.x = Math.random(); } } dirty = true; }
     if (st.born.size) { dirty = true; for (const [k, v] of st.born) if (now - v > 700) st.born.delete(k); }
     if (st.focus && now - st.focusAt < 2800) dirty = true;
-    if (dirty) { dirty = false; render(now, dt); }
+    if (dirty) { dirty = false; const a0 = performance.now(); render(now, dt); st.ms += performance.now() - a0; if (++st.nf >= 40) { if (st.stride === 1 && st.ms / st.nf > 20) st.stride = 2; st.ms = 0; st.nf = 0; } }
   }
   const down = (e) => { st.drag = true; st.moved = 0; st.lx = e.clientX; st.lt = performance.now(); st.vel = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } };
   const move = (e) => { if (!st.drag) return; const dx = e.clientX - st.lx; st.lx = e.clientX; st.moved += Math.abs(dx); const now = performance.now(); const dtm = Math.max(8, now - st.lt) / 1000; st.lt = now; st.rot += dx * 0.012; st.vel = Math.max(-4, Math.min(4, (dx * 0.012) / dtm)); dirty = true; };
