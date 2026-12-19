@@ -41,9 +41,12 @@ const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', ye
 const DAY_DATE = Object.fromEntries(DAYS.map((d) => [d.n, d.date]));
 const DAY_OF_CH = Object.fromEntries(DAYS.flatMap((d) => d.ch.map((c) => [String(c), d.n])));
 const tooEarly = (n, t) => !!(t && DAY_DATE[n] && cairoDay.format(new Date(t)) < DAY_DATE[n]);
+// أي يوم برّه الخطة (٠ أو ٥٥ أو نص) بيتشال هنا، لأن وجوده كان بيكسر صفحات الرئيسية والرحلة وأنا عند كل المشتركين
+const validDay = (n) => Number.isInteger(n) && !!DAY_DATE[n];
 function normUser(u) {
-  const ra = {}; Object.entries(u.readAt || {}).forEach(([k, v]) => { const m = ms(v); if (m) ra[k] = m; });
+  const ra = {}; Object.entries(u.readAt || {}).forEach(([k, v]) => { const m = ms(v); if (m && validDay(+k)) ra[k] = m; });
   const today = todayCairo();
+  u = { ...u, readDays: [...new Set((u.readDays || []).filter(validDay))] };
   const early = (u.readDays || []).filter((n) => tooEarly(n, ra[n]) || DAY_DATE[n] > today); early.forEach((n) => delete ra[n]);
   const quiz = {};
   Object.entries(u.quiz || {}).forEach(([k, q]) => { const n = DAY_OF_CH[k]; const at = ms(q && q.at);
@@ -293,7 +296,7 @@ function demoImpl() {
     },
     async unblock(key) { const b = memo.blocked[key]; delete memo.blocked[key]; const u = b && memo.users.find((x) => x.id === b.id || (b.phone && x.phone === b.phone)); if (u) u.blocked = false; save(); all(); return true; },
     async blockedList() { return Object.entries(memo.blocked).map(([key, b]) => ({ key, ...b })).sort((a, b) => b.at - a.at); },
-    async setRead(n) { const u = guard(); if (u.readDays.includes(n)) return; u.readDays = [...u.readDays, n].sort((a, b) => a - b); u.readAt = { ...(u.readAt || {}), [n]: Date.now() }; save(); all(); },
+    async setRead(n) { const u = guard(); if (!validDay(n) || u.readDays.includes(n)) return; u.readDays = [...u.readDays, n].sort((a, b) => a - b); u.readAt = { ...(u.readAt || {}), [n]: Date.now() }; save(); all(); },
     async answerChq(key, c, t, a, f) { const u = guard(); const old = (u.quiz || {})[key]; if (old && old.t === t && old.c >= c) return; u.quiz = { ...(u.quiz || {}), [key]: { c, t, ...(a ? { a, f } : {}), at: Date.now() } }; save(); all(); },
     myUid,
     async post(type, text, ref, note) { const u = guard(); const anon = type === 'prayer'; memo.wall.push({ id: 'w' + Date.now(), type, text, ref: ref || '', note: note || '', name: anon ? initialOf(u.name) : u.name, userId: anon ? '' : u.id, uid: myUid(), at: Date.now(), amens: 0 }); save(); all(); },
@@ -461,7 +464,7 @@ async function firebaseImpl() {
     async adminDeleteUser(id) { await F.deleteDoc(F.doc(db, 'users', id)); try { await F.deleteDoc(F.doc(db, 'contacts', id)); } catch (e) { /* ignore */ } },
     // القراءة بتتسجّل مرة وبس وما بتتشالش: لو اليوم متسجّل بالفعل (ومش مخفي) منغيّرش وقته
     async setRead(n) {
-      if (me() && me().readDays.includes(n)) return;
+      if (!validDay(n) || (me() && me().readDays.includes(n))) return;
       await selfUpdate({ readDays: F.arrayUnion(n), [`readAt.${n}`]: F.serverTimestamp(), lastSeen: F.serverTimestamp() });
     },
     // نتيجة الأسئلة بتتحفظ ومبتتمسحش: لو المشترك حلّها قبل كده، بنحتفظ بأعلى نتيجة
