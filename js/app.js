@@ -7,7 +7,8 @@ import { chapterQuiz, quizEntryHTML, vMyQuiz, vExam, examBanner, ttsSetup, share
 import { vJourney } from './journey.js';
 import { vAdmin } from './admin.js';
 import { vTree, treeCardHTML } from './tree.js';
-import { initMusic } from './music.js';
+import { initMusic, toggleMusic, musicOn } from './music.js';
+import { initSnow } from './snow.js';
 import { DEFS, ICO, shipMark, NIGHT, lamp, wellSVG, introLayers, seaWaves, starsHTML } from './ship.js';
 
 document.body.insertAdjacentHTML('afterbegin', DEFS);
@@ -340,7 +341,9 @@ function vMe() {
     <section class="card"><h2>الشارات</h2><div class="badges">${BADGES.map((b) => `<div class="badge ${b.test(r) ? 'got' : ''}"><i>${ICO(b.icon)}</i><b>${b.name}</b><small>${b.desc}</small></div>`).join('')}</div></section>
     <section class="card"><h2>شهادة إتمام الرحلة</h2><p class="sub">${r.size >= TOTAL ? 'مبروك! خلّصت السفر كله 🎉' : `هتتفتح لما تخلّص الـ${ar(TOTAL)} يوم — فاضل ${ar(TOTAL - r.size)}`}</p><button class="btn ${r.size >= TOTAL ? 'red' : 'ghost'} block" id="cert" style="margin-top:12px">${r.size >= TOTAL ? 'حمّل شهادتك' : 'شوف شكل الشهادة'}</button></section>
     <section class="card"><h2>بياناتي</h2><div class="field" style="margin-top:10px"><input id="nm" value="${esc(S.me.name)}" placeholder=" " maxlength="40"><label for="nm">الاسم</label></div>
-    <div class="actions" style="margin-top:4px"><button class="btn primary" id="save">حفظ الاسم</button><button class="btn ghost" id="out">خروج</button></div></section>${foot()}</div></div>`;
+    <div class="actions" style="margin-top:4px"><button class="btn primary" id="save">حفظ الاسم</button><button class="btn ghost" id="out">خروج</button></div></section>
+    <section class="card"><h2>موسيقى الكريسماس 🎄</h2><p class="sub">موسيقى هادية في الخلفية، بتشتغل أول ما تلمس الشاشة.</p><button class="btn ghost block" id="mus" data-music style="margin-top:10px">${musicOn() ? 'وقّف الموسيقى 🔇' : 'شغّل الموسيقى 🎵'}</button></section>${foot()}</div></div>`;
+  $('#mus').onclick = () => toggleMusic();
   $('#cert').onclick = () => certModal(r.size >= TOTAL);
   $('#save').onclick = async () => { const n = $('#nm').value.trim(); if (n.length < 2) return toast('اكتب اسمك'); try { await api.rename(n); toast('اتحفظ ✓'); } catch (e) { console.error(e); saveFailed(e); } };
   $('#out').onclick = async () => { await api.logout(); S.me = null; route(); };
@@ -430,7 +433,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   try { S.me = await init(); } catch (e) { console.error(e); }
   try { S.admin = await api.isServant(); } catch (e) { S.admin = false; }
   route();
-  initMusic();
+  initMusic(); initSnow();
   // تحديث تلقائي: لما ننشر نسخة جديدة، الموقع المفتوح (أو المتثبّت على الشاشة الرئيسية) بيعمل reload لوحده
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try {

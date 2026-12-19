@@ -76,30 +76,51 @@ const LDIR = (() => { const v = [-0.45, 0.75, 0.55]; const l = Math.hypot(...v);
 const SHADES = ['#04180b', '#082a12', '#0e3d1a', '#16521f', '#1f6a2a', '#2d8138', '#4c9c4b'];
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-function buildNeedles() {
-  const rnd = mulberry(7); const out = []; const NT = 21;
-  const nrm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+// غصن صنوبر مرسوم بالتفصيل مرة واحدة (٢٣٠×١١٠): عرق بنّي وإبر على الجنبين بدرجات أخضر، وأطراف أفتح. بيتكرر ويتلوّن على الشجرة
+const OX = 14, OY = 55, AX = 206; // نقطة البداية وطول المحور بالبكسل
+const BOUGH = [];
+function makeBough(seed, shade) {
+  const r = mulberry(seed); const c = document.createElement('canvas'); c.width = 230; c.height = 110; const g = c.getContext('2d'); g.lineCap = 'round';
+  g.fillStyle = 'rgba(0,14,6,.42)'; g.beginPath(); g.ellipse(OX + AX * 0.5, OY + 3, AX * 0.5, 22, 0, 0, 7); g.fill();
+  g.strokeStyle = '#3d2615'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(OX - 8, OY); g.lineTo(OX + AX, OY); g.stroke();
+  const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  const dark = [3, 30, 14], mid = [16, 86, 38], lite = [74, 160, 70];
+  const nd = []; for (let i = 0; i < 190; i++) { const t = Math.pow(r(), 0.85); nd.push({ t, side: r() < 0.5 ? -1 : 1, up: r() < 0.28, j: r() }); }
+  nd.sort((p, q) => p.up - q.up || p.t - q.t);
+  for (const n of nd) {
+    const th = (n.up ? 0.18 : 0.62 + 0.45 * (1 - n.t)) * (0.85 + 0.3 * n.j); const len = (n.up ? 22 : 44 - 22 * n.t) * (0.8 + 0.4 * r());
+    const x0 = OX + n.t * (AX - 14), y0 = OY + (n.up ? -3 : 0); const x1 = x0 + Math.cos(th) * len, y1 = y0 + n.side * Math.sin(th) * len * (n.up ? 0.6 : 1) - (n.up ? 7 : 0);
+    const tone = Math.min(1, n.t * 0.55 + (n.up ? 0.38 : 0) + r() * 0.3);
+    const col = tone < 0.5 ? mix(dark, mid, tone * 2) : mix(mid, lite, (tone - 0.5) * 2);
+    g.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; g.lineWidth = n.up ? 2.6 : 2.2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    if (r() < 0.35) { g.strokeStyle = 'rgba(190,240,150,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + (x1 - x0) * 0.55, y0 + (y1 - y0) * 0.55); g.lineTo(x1, y1); g.stroke(); }
+  }
+  g.globalCompositeOperation = 'source-atop';
+  if (shade === 0) { g.fillStyle = 'rgba(0,12,5,.62)'; g.fillRect(0, 0, 230, 110); }
+  else if (shade === 1) { g.fillStyle = 'rgba(0,12,5,.3)'; g.fillRect(0, 0, 230, 110); }
+  else if (shade === 3) { g.fillStyle = 'rgba(255,238,170,.3)'; g.fillRect(0, 0, 230, 110); }
+  return c;
+}
+function boughs() { if (!BOUGH.length) for (let v = 0; v < 2; v++) BOUGH.push([0, 1, 2, 3].map((sh) => makeBough(31 + v * 17, sh))); return BOUGH; }
+
+function buildBoughs() {
+  const rnd = mulberry(11); const out = []; const NT = 22;
   for (let i = 0; i < NT; i++) {
-    const u = i / (NT - 1); const y0 = -0.86 + u * 1.98; const L = envR(y0) + 0.04; const m = Math.round(14 - 8 * u); const off = rnd() * 6.283;
+    const u = i / (NT - 1); const y0 = -0.84 + u * 1.96; const L = envR(y0) + 0.06; const m = Math.round(15 - 8 * u); const off = rnd() * 6.283;
     for (let j = 0; j < m; j++) {
-      const a = off + ((j + (rnd() - 0.5) * 0.5) / m) * 6.283; const ca = Math.cos(a), sa = Math.sin(a); const Lj = L * (0.88 + 0.2 * rnd());
-      const H0 = 0.46 * Lj + 0.05; const steps = Math.max(4, Math.round(5 + 9 * Lj / 1.1));
-      for (let q = 0; q < steps; q++) {
-        const s = 0.1 + 0.92 * ((q + rnd() * 0.8) / steps); const r = s * Lj; const y = y0 + H0 * Math.pow(Math.max(0, 1 - s), 1.1);
-        const bx = ca * r, bz = sa * r; const t = nrm([ca, -0.35, sa]); const ao = 0.12 + 0.88 * Math.min(1, s * 1.25);
-        for (let k = 0; k < 5; k++) {
-          const ls = k === 4 ? 0 : (k % 2 ? 1 : -1); const lat = [-sa, 0, ca];
-          const d = nrm([t[0] * 0.9 + lat[0] * ls * (0.38 + 0.4 * rnd()), t[1] * 0.9 + (k === 4 ? 0.55 : (rnd() - 0.45) * 0.5), t[2] * 0.9 + lat[2] * ls * (0.38 + 0.4 * rnd())]);
-          const len = (0.125 - 0.04 * s) * (0.75 + 0.5 * rnd()); const p0 = [bx + lat[0] * ls * 0.02, y, bz + lat[2] * ls * 0.02];
-          const n = nrm([ca * 0.75, 0.6 + (rnd() - 0.5) * 0.4, sa * 0.75]);
-          out.push(p0[0], p0[1], p0[2], p0[0] + d[0] * len, p0[1] + d[1] * len, p0[2] + d[2] * len, n[0], n[1], n[2], ao, (rnd() - 0.5) * 0.22);
-        }
+      const a = off + ((j + (rnd() - 0.5) * 0.45) / m) * 6.283; const ca = Math.cos(a), sa = Math.sin(a); const Lj = L * (0.9 + 0.18 * rnd());
+      const H0 = 0.46 * Lj + 0.05; const Wb = Math.min(0.44, 0.85 * Lj + 0.12); const nb = Math.max(2, Math.round(1.5 + 2.6 * Lj)); const sz = Wb / 0.44;
+      const at = (s) => { const r = s * Lj; return [ca * r, y0 + H0 * Math.pow(Math.max(0, 1 - s), 1.1), sa * r]; };
+      for (let k = 0; k < nb; k++) {
+        const s0 = Math.max(0.04, (k / nb) * 0.95 + (rnd() - 0.5) * 0.06); const s1 = Math.min(1.04, s0 + Wb / Lj);
+        const p = at(s0), q = at(s1); const nn = Math.hypot(ca * 0.7, 0.6, sa * 0.7);
+        out.push(p[0], p[1], p[2], q[0], q[1], q[2], ca * 0.7 / nn, 0.6 / nn, sa * 0.7 / nn, 0.14 + 0.86 * Math.min(1, s0 * 1.2 + 0.1), rnd() < 0.5 ? 0 : 1, sz * (0.9 + 0.2 * rnd()));
       }
     }
   }
-  return { d: new Float32Array(out), n: out.length / 11 };
+  return { d: new Float32Array(out), n: out.length / 12 };
 }
-const NEEDLES = buildNeedles();
+const NEEDLES = buildBoughs();
 
 function buildFaces() {
   const F = [];
@@ -132,13 +153,13 @@ const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.075 : 0.
 
 function ornPos(i) {
   const t = (i * 0.6180339887 + 0.13) % 1; const y = -0.74 + (0.08 + 0.84 * t) * 1.62; const a = i * 2.39996323 + 0.5;
-  const r = envR(y) * 0.98 + 0.02; return [Math.cos(a) * r, y, Math.sin(a) * r];
+  const r = envR(y) + 0.12; return [Math.cos(a) * r, y, Math.sin(a) * r];
 }
 
 export function treeScene(cv, { onTap } = {}) {
   const ctx = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, raf = 0, alive = true, last = performance.now(), dirty = true;
   const st = { stride: 1, ms: 0, nf: 0, rot: 0.7, vel: 0.35, drag: false, lx: 0, lt: 0, moved: 0, t0: 0, orn: [], born: new Map(), me: '', focus: '', focusAt: 0 };
-  let hits = []; const bkts = Array.from({ length: BANDS }, () => SHADES.map(() => [])); const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, v: 0.03 + Math.random() * 0.06, w: Math.random() * 6, f: Math.random() < 0.35 }));
+  let hits = []; const bkts = Array.from({ length: BANDS }, () => []); let BOUGH_SPR = null; const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, v: 0.03 + Math.random() * 0.06, w: Math.random() * 6, f: Math.random() < 0.35 }));
   const resize = () => { const r = cv.getBoundingClientRect(); if (!r.width) return; dpr = Math.min(1.5, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty = true; };
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null; ro && ro.observe(cv); resize();
 
@@ -172,34 +193,38 @@ export function treeScene(cv, { onTap } = {}) {
     }
     // إكليل دهبي
     for (const gp of GARLAND) {
-      const r = envR(gp.y) * (0.99 - 0.06 * gp.sag) + 0.02; const p = P(Math.cos(gp.a) * r, gp.y - 0.05 * gp.sag, Math.sin(gp.a) * r);
-      items.push({ z: p[3] + 0.05, k: 1, p });
+      const r = envR(gp.y) * (1 - 0.05 * gp.sag) + 0.1; const p = P(Math.cos(gp.a) * r, gp.y - 0.05 * gp.sag, Math.sin(gp.a) * r);
+      items.push({ z: p[3] + 0.3, k: 1, p });
     }
     // أنوار
     for (const L of LIGHTS) {
-      const r = envR(L.y) * 0.95 + 0.03; const p = P(Math.cos(L.a) * r, L.y, Math.sin(L.a) * r);
-      items.push({ z: p[3] + 0.08, k: 2, p, img: glow(L.col ? '#ffb347' : '#fff1c9'), al: reduce ? 0.9 : 0.62 + 0.38 * Math.sin(t * 2.2 + L.ph), sz: 0.06 });
+      const r = envR(L.y) + 0.07; const p = P(Math.cos(L.a) * r, L.y, Math.sin(L.a) * r);
+      items.push({ z: p[3] + 0.32, k: 2, p, img: glow(L.col ? '#ffb347' : '#fff1c9'), al: reduce ? 0.9 : 0.62 + 0.38 * Math.sin(t * 2.2 + L.ph), sz: 0.06 });
     }
     // كور صغيرة ثابتة
     for (const B of BASE_BALLS) {
-      const r = envR(B.y) * 0.96 + 0.02; const p = P(Math.cos(B.a) * r, B.y, Math.sin(B.a) * r);
-      items.push({ z: p[3] + 0.1, k: 3, p, img: sprite(B.k), sz: 0.105, hang: 0 });
+      const r = envR(B.y) + 0.1; const p = P(Math.cos(B.a) * r, B.y, Math.sin(B.a) * r);
+      items.push({ z: p[3] + 0.34, k: 3, p, img: sprite(B.k), sz: 0.105, hang: 0 });
     }
-    // إبر الشجرة: بتتقسم لشرايح عمق وبتترسم كل شريحة على دفعات حسب درجة اللون (سريع حتى مع آلاف الخصل)
-    const NB = NEEDLES.d; const cnt = NEEDLES.n; const bk = bkts;
-    for (const row of bk) for (const a of row) a.length = 0;
-    const stp = st.stride;
-    for (let i = 0; i < cnt; i += stp) {
-      const o = i * 11; let x = NB[o], y = NB[o + 1] - YC, z = NB[o + 2];
+    // الغصون: بتتقسم لشرايح عمق، وكل غصن بيتميّل ويتقصّر حسب زاوية الرؤية وبيتلوّن حسب الإضاءة
+    const NB = NEEDLES.d; const cnt = NEEDLES.n; const bk = bkts; const BG = boughs(); BOUGH_SPR = BG;
+    for (const row of bk) row.length = 0; for (let b = 0; b < BANDS; b++) bk[b] = bk[b] || [];
+    for (let b = 0; b < BANDS; b++) bk[b].length = 0;
+    for (let i = 0; i < cnt; i++) {
+      const o = i * 12; let x = NB[o], y = NB[o + 1] - YC, z = NB[o + 2];
       const X0 = x * cy + z * sy, Z0 = -x * sy + z * cy, Y0 = y * cp - Z0 * sp, W0 = y * sp + Z0 * cp;
       x = NB[o + 3]; y = NB[o + 4] - YC; z = NB[o + 5];
       const X1 = x * cy + z * sy, Z1 = -x * sy + z * cy, Y1 = y * cp - Z1 * sp, W1 = y * sp + Z1 * cp;
       const nx = NB[o + 6], ny = NB[o + 7], nz = NB[o + 8]; const nX = nx * cy + nz * sy, nZ = -nx * sy + nz * cy, nY = ny * cp - nZ * sp, nW = ny * sp + nZ * cp;
       const lam = Math.max(0, nX * LDIR[0] + nY * LDIR[1] + nW * LDIR[2]); const ao = NB[o + 9];
-      let I = 0.07 + 0.3 * ao + 0.72 * lam * ao + NB[o + 10] * 0.8; I = I < 0 ? 0 : I > 0.999 ? 0.999 : I;
+      let I = 0.02 + 0.3 * ao + 0.7 * lam * ao; const sh = I < 0.32 ? 0 : I < 0.52 ? 1 : I < 0.78 ? 2 : 3;
       const zm = (W0 + W1) / 2; let band = Math.floor(((zm + ZR) / (2 * ZR)) * BANDS); band = band < 0 ? 0 : band >= BANDS ? BANDS - 1 : band;
-      const s0 = f / (D - W0), s1 = f / (D - W1); const arr = bk[band][Math.floor(I * SHADES.length)];
-      arr.push(cx0 + X0 * s0, cy0 - Y0 * s0, cx0 + X1 * s1, cy0 - Y1 * s1);
+      const s0 = f / (D - W0), s1 = f / (D - W1); const sx0 = cx0 + X0 * s0, sy0 = cy0 - Y0 * s0, sx1 = cx0 + X1 * s1, sy1 = cy0 - Y1 * s1;
+      const dx = sx1 - sx0, dy = sy1 - sy0; const pl = Math.hypot(dx, dy); const sc = (s0 + s1) / 2; const szf = NB[o + 11];
+      const full = 0.44 * sc; // طول الغصن على الشاشة لو كان عمودي على الكاميرا
+      let kx = Math.max(0.34, Math.min(1.08, pl / full)); const ang = pl > 0.5 ? Math.atan2(dy, dx) : 0;
+      const k0 = (full * szf) / AX; const ca2 = Math.cos(ang), sa2 = Math.sin(ang);
+      bk[band].push(sh * 2 + NB[o + 10], sx0 * dpr, sy0 * dpr, ca2 * k0 * kx * dpr, sa2 * k0 * kx * dpr, -sa2 * k0 * (0.8 + 0.2 * szf) * dpr, ca2 * k0 * (0.8 + 0.2 * szf) * dpr);
     }
     for (let b = 0; b < BANDS; b++) items.push({ z: (b + 0.5) / BANDS * 2 * ZR - ZR, k: 5, band: b });
     // رجلين الستاند (دهبي)
@@ -212,7 +237,7 @@ export function treeScene(cv, { onTap } = {}) {
     st.orn.forEach((o, i) => {
       const w = ornPos(i); const p = P(w[0], w[1], w[2]); let sc = 1;
       const b = st.born.get(o.id); if (b != null) { const u = (now - b) / 520; if (u < 0) return; if (u < 1) { const c1 = 1.70158; sc = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); } }
-      items.push({ z: p[3] + 0.16, k: 3, p, img: sprite(KINDS.includes(o.k) ? o.k : 'red'), sz: base * Math.max(0.01, sc), hang: 1, id: o.id, mine: st.me && o.id.startsWith(st.me + '_'), focus: st.focus === o.id && now - st.focusAt < 2600 });
+      items.push({ z: p[3] + 0.4, k: 3, p, img: sprite(KINDS.includes(o.k) ? o.k : 'red'), sz: base * Math.max(0.01, sc), hang: 1, id: o.id, mine: st.me && o.id.startsWith(st.me + '_'), focus: st.focus === o.id && now - st.focusAt < 2600 });
     });
     // نجمة القمة
     const sp0 = P(0, 1.26, 0); items.push({ z: sp0[3] + 0.3, k: 4, p: sp0 });
@@ -226,9 +251,9 @@ export function treeScene(cv, { onTap } = {}) {
         else { const rr = Math.max(1.3, it.p[2] * 0.0105); const gg = ctx.createRadialGradient(it.p[0] - rr * 0.3, it.p[1] - rr * 0.3, 0, it.p[0], it.p[1], rr); gg.addColorStop(0, '#fff3b0'); gg.addColorStop(0.5, '#e8b93f'); gg.addColorStop(1, '#a8741a'); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(it.p[0], it.p[1], rr, 0, 7); ctx.fill(); }
       }
       else if (it.k === 5) {
-        const sc = f / (D - it.z); ctx.lineCap = 'round'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, sc * 0.0125 * (st.stride > 1 ? 1.35 : 1));
-        const row = bkts[it.band];
-        for (let sh = 0; sh < row.length; sh++) { const a = row[sh]; if (!a.length) continue; ctx.strokeStyle = SHADES[sh]; ctx.beginPath(); for (let i = 0; i < a.length; i += 4) { ctx.moveTo(a[i], a[i + 1]); ctx.lineTo(a[i + 2], a[i + 3]); } ctx.stroke(); }
+        const a = bkts[it.band]; ctx.globalAlpha = 1;
+        for (let i = 0; i < a.length; i += 7) { const v = a[i]; const sp = BOUGH_SPR[(v & 1)][v >> 1]; ctx.setTransform(a[i + 3], a[i + 4], a[i + 5], a[i + 6], a[i + 1], a[i + 2]); ctx.drawImage(sp, -OX, -OY); }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       else if (it.k === 2) { const s = it.p[2] * it.sz; ctx.globalAlpha = Math.max(0, it.al); ctx.drawImage(it.img, it.p[0] - s, it.p[1] - s, s * 2, s * 2); }
       else if (it.k === 3) {

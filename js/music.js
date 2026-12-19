@@ -11,7 +11,7 @@ const BARS = [
 const SCALE = [72, 74, 76, 79, 81, 84, 86]; // بنتاتونيك C في الأوكتاف الأعلى
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
-let ctx = null, master = null, wet = null, timer = 0, playing = false, bar = 0, nextT = 0, melIdx = 2, btn = null, wantOn = true;
+let ctx = null, master = null, wet = null, timer = 0, playing = false, bar = 0, nextT = 0, melIdx = 2, inited = false, wantOn = true;
 
 function impulse(c, secs = 3.2) {
   const n = Math.floor(c.sampleRate * secs); const b = c.createBuffer(2, n, c.sampleRate);
@@ -79,23 +79,21 @@ function stop() {
   master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8);
   setTimeout(() => { if (!playing && ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 1000); paint();
 }
-function paint() {
-  if (!btn) return; btn.classList.toggle('on', playing); btn.textContent = playing ? '🎵' : '🔇';
-  btn.setAttribute('aria-label', playing ? 'وقّف الموسيقى' : 'شغّل موسيقى الكريسماس'); btn.title = btn.getAttribute('aria-label');
+function paint() { document.querySelectorAll('[data-music]').forEach((el) => { el.textContent = playing ? 'وقّف الموسيقى 🔇' : 'شغّل الموسيقى 🎵'; }); }
+export const musicOn = () => playing;
+// بيتنادى من صفحة «أنا»: يشغّل أو يوقّف، والاختيار بيتحفظ على الجهاز
+export async function toggleMusic() {
+  if (playing) { wantOn = false; try { localStorage.setItem(KEY, '0'); } catch (x) { /* ignore */ } stop(); }
+  else { wantOn = true; try { localStorage.removeItem(KEY); } catch (x) { /* ignore */ } await start(); }
+  paint(); return playing;
 }
 
 export function initMusic() {
-  if (btn) return;
+  if (inited) return; inited = true;
   try { wantOn = localStorage.getItem(KEY) !== '0'; } catch (e) { wantOn = true; }
-  btn = document.createElement('button'); btn.type = 'button'; btn.id = 'music'; btn.className = 'musicbtn'; document.body.appendChild(btn); paint();
-  btn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    if (playing) { wantOn = false; try { localStorage.setItem(KEY, '0'); } catch (x) { /* ignore */ } stop(); }
-    else { wantOn = true; try { localStorage.removeItem(KEY); } catch (x) { /* ignore */ } await start(); }
-  });
   // المتصفحات بتمنع الصوت قبل أول لمسة: أول لمسة في أي مكان بتشغّل الموسيقى (إلا لو المستخدم كان وقّفها)
   const first = async (e) => {
-    if (e.target === btn || (btn && btn.contains(e.target))) return;
+    if (e.target.closest && e.target.closest('[data-music]')) return;
     if (!wantOn) { cleanup(); return; }
     if (await start()) cleanup();
   };
